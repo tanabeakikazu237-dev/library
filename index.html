@@ -158,8 +158,8 @@
         </button>
       </div>
 
-      <!-- 検索オプション＆五十音インデックス -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-2.5">
+      <!-- 検索オプション＆並び順・件数表示 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5">
         <div class="flex items-center gap-1 text-xs">
           <button data-mode="all" class="mode-btn px-2.5 py-1 rounded-lg font-medium bg-brand-600 text-white shadow-xs transition">
             すべて検索
@@ -172,13 +172,20 @@
           </button>
         </div>
 
-        <div class="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 dark:text-slate-400">
-          <span id="result-status">読み込み中...</span>
+        <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <select id="sort-select" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-brand-500">
+            <option value="kana">五十音順</option>
+            <option value="id">収録順 (#ID)</option>
+          </select>
+          <span id="result-status" class="font-medium text-slate-700 dark:text-slate-300">読み込み中...</span>
         </div>
       </div>
 
-      <!-- 五十音クイックフィルター -->
-      <div id="kana-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar pt-2 mt-2 border-t border-slate-100 dark:border-slate-800/80"></div>
+      <!-- 第1階層：五十音「行」クイックフィルター（あ行・か行・さ行…） -->
+      <div id="kana-row-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar pt-2 mt-2 border-t border-slate-100 dark:border-slate-800/80"></div>
+
+      <!-- 第2階層：選択した行の「文字（あ・い・う・え・お）」詳細フィルター -->
+      <div id="kana-char-bar" class="hidden flex items-center gap-1 overflow-x-auto no-scrollbar pt-1.5 mt-1.5 border-t border-dashed border-slate-200/80 dark:border-slate-800"></div>
     </div>
   </header>
 
@@ -242,31 +249,28 @@
       { id: 27, headword: "アイスクリーム", reading: "アイスクリーム", norm_reading: "あいすくりーむ", body: "eskrim" }
     ];
 
-    const state = {
-      allData: [],
-      filteredData: [],
-      displayedCount: 0,
-      PAGE_SIZE: 60,
-      query: "",
-      mode: "all",
-      selectedKana: "ALL",
-      onlyBookmarks: false,
-      bookmarks: new Set(JSON.parse(localStorage.getItem("jp_id_dict_bookmarks") || "[]"))
-    };
-
-    const KANA_LIST = [
-      "ALL",
-      "あ", "い", "う", "え", "お",
-      "か", "き", "く", "け", "こ",
-      "さ", "し", "す", "せ", "そ",
-      "た", "ち", "つ", "て", "と",
-      "な", "に", "ぬ", "ね", "の",
-      "は", "ひ", "ふ", "へ", "ほ",
-      "ま", "み", "む", "め", "も",
-      "や", "ゆ", "よ",
-      "ら", "り", "る", "れ", "ろ",
-      "わ"
+    // 五十音の「行」と「段（文字）」の階層マッピング
+    const KANA_ROWS = [
+      { key: "ALL", label: "すべて", chars: [] },
+      { key: "あ行", label: "あ行", chars: ["あ", "い", "う", "え", "お"] },
+      { key: "か行", label: "か行", chars: ["か", "き", "く", "け", "こ"] },
+      { key: "さ行", label: "さ行", chars: ["さ", "し", "す", "せ", "そ"] },
+      { key: "た行", label: "た行", chars: ["た", "ち", "つ", "て", "と"] },
+      { key: "な行", label: "な行", chars: ["な", "に", "ぬ", "ね", "の"] },
+      { key: "は行", label: "は行", chars: ["は", "ひ", "ふ", "へ", "ほ"] },
+      { key: "ま行", label: "ま行", chars: ["ま", "み", "む", "め", "も"] },
+      { key: "や行", label: "や行", chars: ["や", "ゆ", "よ"] },
+      { key: "ら行", label: "ら行", chars: ["ら", "り", "る", "れ", "ろ"] },
+      { key: "わ行", label: "わ行", chars: ["わ", "を", "ん"] },
+      { key: "他", label: "他", chars: [] }
     ];
+
+    const CHAR_TO_ROW = {};
+    KANA_ROWS.forEach(r => {
+      r.chars.forEach(ch => {
+        CHAR_TO_ROW[ch] = r.key;
+      });
+    });
 
     const DAKUTEN_MAP = {
       'が':'か','ぎ':'き','ぐ':'く','げ':'け','ご':'こ',
@@ -275,36 +279,91 @@
       'ば':'は','び':'ひ','ぶ':'ふ','べ':'へ','ぼ':'ほ',
       'ぱ':'は','ぴ':'ひ','ぷ':'ふ','ぺ':'へ','ぽ':'ほ',
       'ぁ':'あ','ぃ':'い','ぅ':'う','ぇ':'え','ぉ':'お',
-      'ゃ':'や','ゅ':'ゆ','ょ':'よ','っ':'つ'
+      'ゃ':'や','ゅ':'ゆ','ょ':'よ','っ':'つ','ゔ':'う'
+    };
+
+    const state = {
+      allData: [],
+      filteredData: [],
+      displayedCount: 0,
+      PAGE_SIZE: 60,
+      query: "",
+      mode: "all",
+      sortBy: "kana",
+      selectedRow: "ALL",
+      selectedChar: "ALL",
+      rowCounts: {},
+      charCounts: {},
+      onlyBookmarks: false,
+      bookmarks: new Set(JSON.parse(localStorage.getItem("jp_id_dict_bookmarks") || "[]"))
     };
 
     function toHiragana(str) {
       return str.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
     }
 
-    function getFirstKanaGroup(normReading) {
-      if (!normReading) return "";
-      const cleaned = toHiragana(normReading).replace(/^[〜・（）\(\)\s]+/, "");
-      const first = cleaned.charAt(0);
-      return DAKUTEN_MAP[first] || first;
+    /**
+     * 見出し語・読みデータから正しいひらがな読みと五十音分類（行・清音1文字）を判定する
+     */
+    function extractReadingInfo(item) {
+      const hw = (item.headword || "").trim();
+      const rawReading = (item.norm_reading || item.reading || "").trim();
+
+      // 1. まず norm_reading / reading からひらがな・カタカナ部分を抽出
+      let candidate = toHiragana(rawReading).replace(/^[〜・（）\(\)\[\]「」『』\s0-9a-zA-Z\-]+/, "");
+
+      // 2. もし reading にひらがなが含まれない場合、headword の中黒前後からひらがな・カタカナを探す
+      if (!/[ぁ-ん]/.test(candidate)) {
+        const parts = hw.split("・");
+        for (const p of parts) {
+          const h = toHiragana(p).replace(/^[〜（）\(\)\s]+/, "");
+          if (/^[ぁ-ん]/.test(h)) {
+            candidate = h;
+            break;
+          }
+        }
+      }
+
+      // 3. それでも先頭がひらがなでない場合、文字列内の最初のひらがなを取得
+      const firstKanaMatch = candidate.match(/[ぁ-ん]/);
+      const rawFirst = firstKanaMatch ? firstKanaMatch[0] : "";
+      const seionChar = DAKUTEN_MAP[rawFirst] || rawFirst;
+      const rowKey = CHAR_TO_ROW[seionChar] || "他";
+
+      return {
+        sortReading: candidate || toHiragana(hw),
+        kanaChar: seionChar || "他",
+        kanaRow: rowKey
+      };
     }
 
     function initData(rawList, isFallback = false) {
+      const rowCounts = { ALL: rawList.length };
+      const charCounts = {};
+
       state.allData = rawList.map((item, idx) => {
         const hw = item.headword || "";
-        const norm = item.norm_reading || toHiragana(item.reading || hw);
         const body = item.body || "";
+        const info = extractReadingInfo(item);
+
+        rowCounts[info.kanaRow] = (rowCounts[info.kanaRow] || 0) + 1;
+        charCounts[info.kanaChar] = (charCounts[info.kanaChar] || 0) + 1;
+
         return {
           id: item.id ?? idx + 1,
           headword: hw,
-          reading: item.reading || "",
-          norm_reading: norm,
+          reading: item.reading || info.sortReading,
+          norm_reading: info.sortReading,
           body: body,
-          kanaGroup: getFirstKanaGroup(norm),
-          _hwLower: (hw + " " + norm).toLowerCase(),
-          _fullLower: (hw + " " + norm + " " + body).toLowerCase()
+          kanaRow: info.kanaRow,
+          kanaChar: info.kanaChar,
+          _hwLower: (hw + " " + info.sortReading).toLowerCase(),
+          _fullLower: (hw + " " + info.sortReading + " " + body).toLowerCase()
         };
       });
+
+      state.rowCounts = rowCounts;
+      state.charCounts = charCounts;
 
       document.getElementById("total-count-badge").textContent = `収録: ${state.allData.length.toLocaleString()}語`;
       const notice = document.getElementById("fallback-notice");
@@ -322,6 +381,7 @@
       }
 
       updateBookmarkBadge();
+      buildKanaBars();
       applyFilters();
     }
 
@@ -374,7 +434,10 @@
         if (state.onlyBookmarks && !state.bookmarks.has(item.id)) {
           return false;
         }
-        if (state.selectedKana !== "ALL" && item.kanaGroup !== state.selectedKana) {
+        if (state.selectedRow !== "ALL" && item.kanaRow !== state.selectedRow) {
+          return false;
+        }
+        if (state.selectedChar !== "ALL" && item.kanaChar !== state.selectedChar) {
           return false;
         }
         if (tokens.length > 0) {
@@ -389,7 +452,9 @@
         return true;
       });
 
+      // ソート処理
       if (q && state.mode === "all") {
+        // 検索時は関連度優先（完全一致 > 前方一致 > 見出し語内一致 > 五十音順）
         state.filteredData.sort((a, b) => {
           const aExact = a.norm_reading === q || a.headword.toLowerCase() === q ? 0 : 1;
           const bExact = b.norm_reading === q || b.headword.toLowerCase() === q ? 0 : 1;
@@ -401,8 +466,17 @@
 
           const aInHw = a._hwLower.includes(q) ? 0 : 1;
           const bInHw = b._hwLower.includes(q) ? 0 : 1;
-          return aInHw - bInHw;
+          if (aInHw !== bInHw) return aInHw - bInHw;
+
+          return a.norm_reading.localeCompare(b.norm_reading, "ja");
         });
+      } else if (state.sortBy === "kana") {
+        state.filteredData.sort((a, b) => {
+          const cmp = a.norm_reading.localeCompare(b.norm_reading, "ja");
+          return cmp !== 0 ? cmp : a.id - b.id;
+        });
+      } else {
+        state.filteredData.sort((a, b) => a.id - b.id);
       }
 
       renderResults(true);
@@ -450,6 +524,9 @@
         card.innerHTML = `
           <div class="flex items-start justify-between gap-3 mb-2">
             <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                ${escapeHtml(entry.kanaRow)}
+              </span>
               <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
                 ${highlightedPrimary}
               </h2>
@@ -498,25 +575,82 @@
       }
     }
 
-    function buildKanaBar() {
-      const bar = document.getElementById("kana-bar");
-      bar.innerHTML = "";
-      KANA_LIST.forEach(kana => {
+    /**
+     * 2段階の五十音バー（1段目: あ行〜わ行 + 件数 / 2段目: あ・い・う・え・お）を構築
+     */
+    function buildKanaBars() {
+      const rowBar = document.getElementById("kana-row-bar");
+      const charBar = document.getElementById("kana-char-bar");
+      rowBar.innerHTML = "";
+      charBar.innerHTML = "";
+
+      KANA_ROWS.forEach(rowObj => {
+        const count = state.rowCounts[rowObj.key] || 0;
+        // 「他」は0件なら非表示にする
+        if (rowObj.key === "他" && count === 0) return;
+
         const btn = document.createElement("button");
-        const isActive = state.selectedKana === kana;
-        btn.textContent = kana === "ALL" ? "すべて" : kana;
-        btn.className = `shrink-0 px-2.5 py-1 rounded-md text-xs font-medium transition ${
+        const isActive = state.selectedRow === rowObj.key;
+        const isEmpty = count === 0 && rowObj.key !== "ALL";
+
+        btn.innerHTML = `<span>${rowObj.label}</span><span class="ml-1 text-[10px] opacity-75">${count.toLocaleString()}</span>`;
+        btn.className = `shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium transition ${
           isActive
             ? "bg-slate-800 text-white dark:bg-brand-500 dark:text-white shadow-xs"
-            : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
+            : isEmpty
+              ? "text-slate-400/60 dark:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800/50"
+              : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800"
         }`;
+
         btn.addEventListener("click", () => {
-          state.selectedKana = kana;
-          buildKanaBar();
+          state.selectedRow = rowObj.key;
+          state.selectedChar = "ALL";
+          buildKanaBars();
           applyFilters();
         });
-        bar.appendChild(btn);
+        rowBar.appendChild(btn);
       });
+
+      // 選択中の「行」に属する文字（例：あ行なら「あ・い・う・え・お」）を2段目に表示
+      const activeRowObj = KANA_ROWS.find(r => r.key === state.selectedRow);
+      if (activeRowObj && activeRowObj.chars.length > 0) {
+        charBar.classList.remove("hidden");
+
+        const allSubBtn = document.createElement("button");
+        const isAllChar = state.selectedChar === "ALL";
+        allSubBtn.textContent = `${activeRowObj.label}すべて`;
+        allSubBtn.className = `shrink-0 px-2.5 py-0.5 rounded-md text-xs font-medium transition ${
+          isAllChar
+            ? "bg-brand-600 text-white"
+            : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
+        }`;
+        allSubBtn.addEventListener("click", () => {
+          state.selectedChar = "ALL";
+          buildKanaBars();
+          applyFilters();
+        });
+        charBar.appendChild(allSubBtn);
+
+        activeRowObj.chars.forEach(ch => {
+          const cCount = state.charCounts[ch] || 0;
+          const cBtn = document.createElement("button");
+          const isCharActive = state.selectedChar === ch;
+          cBtn.innerHTML = `<span>${ch}</span><span class="ml-1 text-[10px] opacity-75">(${cCount.toLocaleString()})</span>`;
+          cBtn.className = `shrink-0 px-2.5 py-0.5 rounded-md text-xs font-medium transition ${
+            isCharActive
+              ? "bg-brand-600 text-white"
+              : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800"
+          }`;
+          cBtn.addEventListener("click", () => {
+            state.selectedChar = ch;
+            buildKanaBars();
+            applyFilters();
+          });
+          charBar.appendChild(cBtn);
+        });
+      } else {
+        charBar.classList.add("hidden");
+      }
     }
 
     window.copyEntry = function(id) {
@@ -574,8 +708,6 @@
     }
 
     document.addEventListener("DOMContentLoaded", () => {
-      buildKanaBar();
-
       const searchInput = document.getElementById("search-input");
       const clearBtn = document.getElementById("clear-search-btn");
       let debounceTimer = null;
@@ -608,6 +740,11 @@
         });
       });
 
+      document.getElementById("sort-select").addEventListener("change", (e) => {
+        state.sortBy = e.target.value;
+        applyFilters();
+      });
+
       const bmBtn = document.getElementById("toggle-bookmarks-btn");
       bmBtn.addEventListener("click", () => {
         state.onlyBookmarks = !state.onlyBookmarks;
@@ -633,27 +770,27 @@
         localStorage.setItem("theme", document.documentElement.classList.contains("dark") ? "dark" : "light");
       });
 
-      // 強化版：手動ファイル読み込み（BOM除去・JS形式/JSON形式両対応・エラー詳細表示）
+      // 手動ファイル読み込み（BOM除去・JS形式/JSON形式両対応・エラー詳細表示）
       document.getElementById("file-loader").addEventListener("change", (e) => {
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
         reader.onload = (ev) => {
           try {
-            // 先頭のBOM(\uFEFF)や前後空白を確実に除去
             let content = ev.target.result.replace(/^\uFEFF/, "").trim();
             let parsed = null;
 
             if (content.startsWith("[")) {
               parsed = JSON.parse(content);
             } else {
-              // JSファイルとして評価（window.DICTIONARY_DATA = [...] を直接実行）
               const fn = new Function("window", content + "\nreturn window.DICTIONARY_DATA;");
               const dummyWindow = {};
               parsed = fn(dummyWindow);
             }
 
             if (Array.isArray(parsed) && parsed.length > 0) {
+              state.selectedRow = "ALL";
+              state.selectedChar = "ALL";
               initData(parsed, false);
               showToast(`${parsed.length.toLocaleString()}件の辞書データを読み込みました`);
             } else {
@@ -687,11 +824,3 @@
   </script>
 </body>
 </html>
-```
-
-### 今回の更新内容と確認ポイント
-* **自動原因診断機能を追加：** 新しい `index.html` を開いた際、もし全データが読み込まれなかった場合は、画面上部の黄色い枠内に **「ファイルが見つからない（場所が違う）」のか「スクリプト構文エラー（行番号）」なのか** が赤字で自動表示されるようにしました。
-* **手動読込（データ読込ボタン）の強化：** BOM（見えない文字コード）の除去とJavaScript直接評価に対応させたため、ファイル選択ボタンからも確実に読み込めます。
-* **上書き防止：** 古いファイル名（`dictionary_data_7.js` 等）の読み込みタグを削除し、`dictionary_data_8.js` のみを読み込むように整理しました。
-
-新しい `index.html` で開いた際、どのような表示（収録語数や診断メッセージ）が出るか教えていただければ、ピンポイントで解決できます！
