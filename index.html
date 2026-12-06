@@ -12,9 +12,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
   
+  <script>
+    // 読み込みエラー検知用フラグ
+    window.__DICT_LOAD_ERRORS = [];
+    window.addEventListener('error', function(e) {
+      if (e.target && e.target.tagName === 'SCRIPT') {
+        window.__DICT_LOAD_ERRORS.push('ファイルが見つかりません: ' + (e.target.getAttribute('src') || 'unknown'));
+      } else if (e.message) {
+        window.__DICT_LOAD_ERRORS.push('スクリプト構文エラー: ' + e.message + ' (行: ' + e.lineno + ')');
+      }
+    }, true);
+  </script>
+
   <!-- 抽出済みの辞書データファイルを読み込み（同階層に配置してください） -->
-  <script src="dictionary_data_7.js"></script>
-  <script src="dictionary_data.js"></script>
+  <script src="dictionary_data_8.js"></script>
 
   <script>
     tailwind.config = {
@@ -40,7 +51,6 @@
   </script>
 
   <style>
-    /* カスタムスクロールバーと微調整 */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -107,13 +117,13 @@
             <span id="bookmark-count" class="px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold">0</span>
           </button>
 
-          <!-- JSONファイル手動読込ボタン（別ファイル差し替え用） -->
+          <!-- JSON/JSファイル手動読込ボタン -->
           <label class="cursor-pointer flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="別の dictionary_data.json / .js を読み込む">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
             </svg>
             <span class="hidden sm:inline">データ読込</span>
-            <input type="file" id="file-loader" accept=".json,.js" class="hidden" />
+            <input type="file" id="file-loader" accept=".json,.js,.txt" class="hidden" />
           </label>
 
           <!-- ダークモード切替 -->
@@ -150,7 +160,6 @@
 
       <!-- 検索オプション＆五十音インデックス -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-2.5">
-        <!-- 検索モード切替ピル -->
         <div class="flex items-center gap-1 text-xs">
           <button data-mode="all" class="mode-btn px-2.5 py-1 rounded-lg font-medium bg-brand-600 text-white shadow-xs transition">
             すべて検索
@@ -163,36 +172,32 @@
           </button>
         </div>
 
-        <!-- 検索ヒット件数表示 -->
         <div class="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 dark:text-slate-400">
           <span id="result-status">読み込み中...</span>
         </div>
       </div>
 
-      <!-- 五十音クイックフィルター（横スクロール対応） -->
-      <div id="kana-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar pt-2 mt-2 border-t border-slate-100 dark:border-slate-800/80">
-        <!-- JSで動的に五十音ボタンを生成 -->
-      </div>
+      <!-- 五十音クイックフィルター -->
+      <div id="kana-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar pt-2 mt-2 border-t border-slate-100 dark:border-slate-800/80"></div>
     </div>
   </header>
 
   <!-- メインコンテンツ領域 -->
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-4">
     
-    <!-- 外部ファイル未検出時のガイドバナー（必要時のみ表示） -->
-    <div id="fallback-notice" class="hidden mb-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+    <!-- 外部ファイル未検出時のガイド＆原因診断バナー -->
+    <div id="fallback-notice" class="hidden mb-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-200 space-y-1.5">
       <div>
-        <span class="font-bold">💡 プレビューモードで動作中：</span>
-        現在サンプルデータを表示しています。全データを使うには、このHTMLと同じフォルダに <code class="px-1 py-0.5 bg-amber-200/60 dark:bg-amber-900 rounded">dictionary_data_7.js</code> を置くか、右上の「データ読込」からファイルを選択してください。
+        <span class="font-bold">💡 プレビューモードで動作中（サンプル5件のみ表示）：</span>
+        全データを使うには、このHTMLと同じフォルダに <code class="px-1 py-0.5 bg-amber-200/60 dark:bg-amber-900 rounded">dictionary_data_8.js</code> を置くか、右上の「データ読込」からファイルを選択してください。
       </div>
+      <div id="diagnostic-detail" class="hidden pt-1.5 border-t border-amber-200/80 dark:border-amber-800/80 text-rose-700 dark:text-rose-300 font-mono text-[11px]"></div>
     </div>
 
     <!-- 辞書エントリ一覧コンテナ -->
-    <div id="results-container" class="space-y-3">
-      <!-- カードが動的に描画されます -->
-    </div>
+    <div id="results-container" class="space-y-3"></div>
 
-    <!-- もっと見るボタン（大量ヒット時のページネーション） -->
+    <!-- もっと見るボタン -->
     <div id="load-more-wrapper" class="hidden mt-6 text-center">
       <button id="load-more-btn" class="px-6 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-medium text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-slate-800 shadow-xs transition">
         さらに表示する
@@ -229,12 +234,6 @@
   </button>
 
   <script>
-    /**
-     * 日・インドネシア語 Web辞書アプリケーション
-     * window.DICTIONARY_DATA を読み込み、高速検索・整形表示・単語帳保存を提供
-     */
-
-    // 外部JSが見つからない場合の最小サンプルデータ
     const FALLBACK_SAMPLE_DATA = [
       { id: 1, headword: "あ（と驚く）", reading: "あ", norm_reading: "あ", body: "Ah, Aduh, ああ、（ため息）aduh, duhai（歎き）；（感嘆）Amboil/ wahai； （嘆息）Astaga/ astagfirullah, （応答）yal, Oh ya！ あ>いう（あんな） begitu, seperti itu, ああでもない、こうでもない pusing belit, belat-belit" },
       { id: 2, headword: "あい・藍", reading: "あい", norm_reading: "あい", body: "nila, tarum（藍草）、nilakandi（サファイア色）、biru tua, senam, indigo" },
@@ -243,20 +242,18 @@
       { id: 27, headword: "アイスクリーム", reading: "アイスクリーム", norm_reading: "あいすくりーむ", body: "eskrim" }
     ];
 
-    // アプリケーション状態管理
     const state = {
       allData: [],
       filteredData: [],
       displayedCount: 0,
       PAGE_SIZE: 60,
       query: "",
-      mode: "all",           // 'all' | 'headword' | 'prefix'
-      selectedKana: "ALL",   // 'ALL' または 'あ', 'い', 'う'...
+      mode: "all",
+      selectedKana: "ALL",
       onlyBookmarks: false,
       bookmarks: new Set(JSON.parse(localStorage.getItem("jp_id_dict_bookmarks") || "[]"))
     };
 
-    // 五十音インデックス定義（清音ベース）
     const KANA_LIST = [
       "ALL",
       "あ", "い", "う", "え", "お",
@@ -271,7 +268,6 @@
       "わ"
     ];
 
-    // 濁音・半濁音を清音へ正規化（五十音フィルター用）
     const DAKUTEN_MAP = {
       'が':'か','ぎ':'き','ぐ':'く','げ':'け','ご':'こ',
       'ざ':'さ','じ':'し','ず':'す','ぜ':'せ','ぞ':'そ',
@@ -282,12 +278,10 @@
       'ゃ':'や','ゅ':'ゆ','ょ':'よ','っ':'つ'
     };
 
-    // カタカナをひらがなへ変換
     function toHiragana(str) {
       return str.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
     }
 
-    // 先頭文字の五十音グループ取得
     function getFirstKanaGroup(normReading) {
       if (!normReading) return "";
       const cleaned = toHiragana(normReading).replace(/^[〜・（）\(\)\s]+/, "");
@@ -295,7 +289,6 @@
       return DAKUTEN_MAP[first] || first;
     }
 
-    // データの初期化とインデックス付与
     function initData(rawList, isFallback = false) {
       state.allData = rawList.map((item, idx) => {
         const hw = item.headword || "";
@@ -308,7 +301,6 @@
           norm_reading: norm,
           body: body,
           kanaGroup: getFirstKanaGroup(norm),
-          // 高速検索用の小文字化キャッシュ
           _hwLower: (hw + " " + norm).toLowerCase(),
           _fullLower: (hw + " " + norm + " " + body).toLowerCase()
         };
@@ -316,17 +308,23 @@
 
       document.getElementById("total-count-badge").textContent = `収録: ${state.allData.length.toLocaleString()}語`;
       const notice = document.getElementById("fallback-notice");
+      const diagEl = document.getElementById("diagnostic-detail");
+
       if (isFallback) {
         notice.classList.remove("hidden");
+        if (window.__DICT_LOAD_ERRORS && window.__DICT_LOAD_ERRORS.length > 0) {
+          diagEl.textContent = "【自動検出された原因】 " + window.__DICT_LOAD_ERRORS.join(" / ");
+          diagEl.classList.remove("hidden");
+        }
       } else {
         notice.classList.add("hidden");
+        diagEl.classList.add("hidden");
       }
 
       updateBookmarkBadge();
       applyFilters();
     }
 
-    // HTMLエスケープ
     function escapeHtml(str) {
       return str
         .replace(/&/g, "&amp;")
@@ -335,13 +333,11 @@
         .replace(/"/g, "&quot;");
     }
 
-    // 検索キーワードのハイライト処理
     function highlightText(escapedText, query) {
       if (!query) return escapedText;
       const tokens = query.trim().split(/\s+/).filter(Boolean);
       if (tokens.length === 0) return escapedText;
 
-      // 正規表現の特殊文字をエスケープ
       const pattern = tokens
         .map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
         .join("|");
@@ -349,27 +345,16 @@
       return escapedText.replace(regex, "<mark>$1</mark>");
     }
 
-    /**
-     * 辞書本文（body）を読みやすく装飾・整形する
-     * ・［例文］をバッジ風ボックスに変換
-     * ・（補足）を控えめなグレー文字に
-     * ・インドネシア語と日本語の切れ目を視覚的に整理
-     */
     function formatBodyHtml(rawBody, query) {
       let html = escapeHtml(rawBody);
 
-      // 例文ブラケット ［...］ または [...] をピル型カード風に強調
       html = html.replace(/［([^］]+)］/g, (match, inner) => {
         return `<span class="inline-block my-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 text-xs sm:text-[13px] leading-relaxed"><span class="text-brand-600 dark:text-brand-400 font-bold mr-1">例</span>${inner}</span>`;
       });
 
-      // 補足括弧 （...） を少し落ち着いた色調に
       html = html.replace(/（([^）]+)）/g, '<span class="text-slate-500 dark:text-slate-400 text-xs sm:text-[13px]">（$1）</span>');
-
-      // 矢印参照 → を強調
       html = html.replace(/→\s*([^\s、。,;；\[\(（]+)/g, '<span class="inline-flex items-center text-brand-600 dark:text-brand-400 font-medium">→$1</span>');
 
-      // キーワードハイライト適用（HTMLタグ内は除外して置換）
       if (query && query.trim()) {
         const parts = html.split(/(<[^>]+>)/g);
         html = parts.map(part => {
@@ -381,23 +366,17 @@
       return html;
     }
 
-    // フィルタリング実行
     function applyFilters() {
       const q = state.query.trim().toLowerCase();
       const tokens = q ? q.split(/\s+/) : [];
 
       state.filteredData = state.allData.filter(item => {
-        // 1. 単語帳モード
         if (state.onlyBookmarks && !state.bookmarks.has(item.id)) {
           return false;
         }
-
-        // 2. 五十音フィルター
         if (state.selectedKana !== "ALL" && item.kanaGroup !== state.selectedKana) {
           return false;
         }
-
-        // 3. テキスト検索
         if (tokens.length > 0) {
           if (state.mode === "prefix") {
             return item.headword.toLowerCase().startsWith(q) || item.norm_reading.toLowerCase().startsWith(q);
@@ -407,11 +386,9 @@
             return tokens.every(t => item._fullLower.includes(t));
           }
         }
-
         return true;
       });
 
-      // 検索語がある場合、見出し語に完全一致・前方一致するものを上位にソート
       if (q && state.mode === "all") {
         state.filteredData.sort((a, b) => {
           const aExact = a.norm_reading === q || a.headword.toLowerCase() === q ? 0 : 1;
@@ -431,7 +408,6 @@
       renderResults(true);
     }
 
-    // 結果描画
     function renderResults(reset = false) {
       const container = document.getElementById("results-container");
       const emptyState = document.getElementById("empty-state");
@@ -463,7 +439,6 @@
         const card = document.createElement("article");
         card.className = "group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-brand-300 dark:hover:border-brand-700 transition-all";
 
-        // 見出し語を「読み」と「漢字表記」に分割して見やすく表示
         const hwParts = entry.headword.split("・");
         const primaryHw = escapeHtml(hwParts[0]);
         const subHw = hwParts.length > 1 ? escapeHtml(hwParts.slice(1).join("・")) : "";
@@ -482,7 +457,6 @@
               <span class="text-[11px] font-mono text-slate-400 dark:text-slate-500">#${entry.id}</span>
             </div>
 
-            <!-- アクション（コピー・ブックマーク） -->
             <div class="flex items-center gap-1 shrink-0">
               <button
                 onclick="copyEntry(${entry.id})"
@@ -524,7 +498,6 @@
       }
     }
 
-    // 五十音バー生成
     function buildKanaBar() {
       const bar = document.getElementById("kana-bar");
       bar.innerHTML = "";
@@ -546,7 +519,6 @@
       });
     }
 
-    // クリップボードコピー（iFrame制限対応）
     window.copyEntry = function(id) {
       const entry = state.allData.find(d => d.id === id);
       if (!entry) return;
@@ -566,7 +538,6 @@
       document.body.removeChild(textarea);
     };
 
-    // ブックマーク登録・解除
     window.toggleBookmark = function(id, btnEl) {
       if (state.bookmarks.has(id)) {
         state.bookmarks.delete(id);
@@ -581,7 +552,6 @@
       if (state.onlyBookmarks) {
         applyFilters();
       } else {
-        // ボタンの見た目だけ即座に更新
         const active = state.bookmarks.has(id);
         btnEl.className = `p-1.5 rounded-lg ${active ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800'} transition`;
         btnEl.querySelector("svg").setAttribute("fill", active ? "currentColor" : "none");
@@ -592,7 +562,6 @@
       document.getElementById("bookmark-count").textContent = state.bookmarks.size;
     }
 
-    // トースト通知表示
     let toastTimer = null;
     function showToast(msg) {
       const toast = document.getElementById("toast");
@@ -601,14 +570,12 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => {
         toast.classList.add("opacity-0");
-      }, 1800);
+      }, 2400);
     }
 
-    // イベントリスナー設定
     document.addEventListener("DOMContentLoaded", () => {
       buildKanaBar();
 
-      // 検索入力（デバウンス処理）
       const searchInput = document.getElementById("search-input");
       const clearBtn = document.getElementById("clear-search-btn");
       let debounceTimer = null;
@@ -630,7 +597,6 @@
         applyFilters();
       });
 
-      // 検索モード切替
       document.querySelectorAll(".mode-btn").forEach(btn => {
         btn.addEventListener("click", () => {
           state.mode = btn.dataset.mode;
@@ -642,7 +608,6 @@
         });
       });
 
-      // 単語帳フィルター切替
       const bmBtn = document.getElementById("toggle-bookmarks-btn");
       bmBtn.addEventListener("click", () => {
         state.onlyBookmarks = !state.onlyBookmarks;
@@ -654,12 +619,10 @@
         applyFilters();
       });
 
-      // もっと見るボタン
       document.getElementById("load-more-btn").addEventListener("click", () => {
         renderResults(false);
       });
 
-      // ダークモード切替
       const themeToggle = document.getElementById("theme-toggle");
       if (localStorage.getItem("theme") === "dark" ||
           (!localStorage.getItem("theme") && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
@@ -670,31 +633,43 @@
         localStorage.setItem("theme", document.documentElement.classList.contains("dark") ? "dark" : "light");
       });
 
-      // 手動ファイル読み込み（.json / .js 対応）
+      // 強化版：手動ファイル読み込み（BOM除去・JS形式/JSON形式両対応・エラー詳細表示）
       document.getElementById("file-loader").addEventListener("change", (e) => {
         const file = e.target.files[0];
         if (!file) return;
         const reader = new FileReader();
         reader.onload = (ev) => {
           try {
-            let content = ev.target.result.trim();
-            // JS形式 ("window.DICTIONARY_DATA = [...];") の場合はJSON部分だけ抽出
-            if (content.startsWith("window.DICTIONARY_DATA")) {
-              content = content.replace(/^window\.DICTIONARY_DATA\s*=\s*/, "").replace(/;\s*$/, "");
+            // 先頭のBOM(\uFEFF)や前後空白を確実に除去
+            let content = ev.target.result.replace(/^\uFEFF/, "").trim();
+            let parsed = null;
+
+            if (content.startsWith("[")) {
+              parsed = JSON.parse(content);
+            } else {
+              // JSファイルとして評価（window.DICTIONARY_DATA = [...] を直接実行）
+              const fn = new Function("window", content + "\nreturn window.DICTIONARY_DATA;");
+              const dummyWindow = {};
+              parsed = fn(dummyWindow);
             }
-            const parsed = JSON.parse(content);
-            if (Array.isArray(parsed)) {
+
+            if (Array.isArray(parsed) && parsed.length > 0) {
               initData(parsed, false);
               showToast(`${parsed.length.toLocaleString()}件の辞書データを読み込みました`);
+            } else {
+              throw new Error("配列データが空、または形式が一致しません");
             }
           } catch (err) {
-            showToast("ファイルの読み込みに失敗しました");
+            console.error("辞書読込エラー:", err);
+            const diagEl = document.getElementById("diagnostic-detail");
+            diagEl.textContent = "【手動読込エラー詳細】 " + err.message;
+            diagEl.classList.remove("hidden");
+            showToast("読込エラー: " + err.message);
           }
         };
         reader.readAsText(file, "utf-8");
       });
 
-      // スクロールトップボタン
       const scrollTopBtn = document.getElementById("scroll-top-btn");
       window.addEventListener("scroll", () => {
         scrollTopBtn.classList.toggle("hidden", window.scrollY < 400);
@@ -703,7 +678,6 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
 
-      // 辞書データのロード判定
       if (Array.isArray(window.DICTIONARY_DATA) && window.DICTIONARY_DATA.length > 0) {
         initData(window.DICTIONARY_DATA, false);
       } else {
@@ -713,3 +687,11 @@
   </script>
 </body>
 </html>
+```
+
+### 今回の更新内容と確認ポイント
+* **自動原因診断機能を追加：** 新しい `index.html` を開いた際、もし全データが読み込まれなかった場合は、画面上部の黄色い枠内に **「ファイルが見つからない（場所が違う）」のか「スクリプト構文エラー（行番号）」なのか** が赤字で自動表示されるようにしました。
+* **手動読込（データ読込ボタン）の強化：** BOM（見えない文字コード）の除去とJavaScript直接評価に対応させたため、ファイル選択ボタンからも確実に読み込めます。
+* **上書き防止：** 古いファイル名（`dictionary_data_7.js` 等）の読み込みタグを削除し、`dictionary_data_8.js` のみを読み込むように整理しました。
+
+新しい `index.html` で開いた際、どのような表示（収録語数や診断メッセージ）が出るか教えていただければ、ピンポイントで解決できます！
