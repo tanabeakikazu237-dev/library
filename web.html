@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="ja" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kamus Jepang–Indonesia | 日・インドネシア語 辞典</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- 抽出済みの辞書データファイルを読み込み（同階層に配置してください） -->
+  <script src="dictionary_data_7.js"></script>
+  <script src="dictionary_data.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* カスタムスクロールバーと微調整 */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(156, 163, 175, 0.7);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    mark {
+      background-color: #fef08a;
+      color: #1e293b;
+      padding: 0 2px;
+      border-radius: 3px;
+      font-weight: 600;
+    }
+    .dark mark {
+      background-color: #eab308;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+  <!-- ヘッダー＆検索バー（上部固定） -->
+  <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 pt-3 pb-2.5">
+      <!-- トップタイトル行 -->
+      <div class="flex items-center justify-between mb-2.5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+            日尼
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-none">
+              Kamus Jepang–Indonesia
+            </h1>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              日本語・インドネシア語 辞典 <span id="total-count-badge" class="ml-1 font-medium text-brand-600 dark:text-brand-400"></span>
+            </p>
+          </div>
+        </div>
+
+        <!-- 右側アクションボタン群 -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- ブックマーク（単語帳）切替 -->
+          <button id="toggle-bookmarks-btn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-slate-700 dark:text-slate-200 transition">
+            <svg id="bookmark-header-icon" class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+            </svg>
+            <span>単語帳</span>
+            <span id="bookmark-count" class="px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold">0</span>
+          </button>
+
+          <!-- JSONファイル手動読込ボタン（別ファイル差し替え用） -->
+          <label class="cursor-pointer flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition" title="別の dictionary_data.json / .js を読み込む">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+            </svg>
+            <span class="hidden sm:inline">データ読込</span>
+            <input type="file" id="file-loader" accept=".json,.js" class="hidden" />
+          </label>
+
+          <!-- ダークモード切替 -->
+          <button id="theme-toggle" class="p-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition" aria-label="テーマ切り替え">
+            <svg id="sun-icon" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+            </svg>
+            <svg id="moon-icon" class="w-4 h-4 block dark:hidden text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 検索入力フォーム -->
+      <div class="relative flex items-center">
+        <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+          <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+        </div>
+        <input
+          type="text"
+          id="search-input"
+          placeholder="日本語（漢字・ひらがな）・インドネシア語で検索... (例: 愛, cinta, 挨拶, hujan)"
+          class="w-full pl-10 pr-24 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm sm:text-base text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900 transition"
+          autocomplete="off"
+        />
+        <!-- クリアボタン -->
+        <button id="clear-search-btn" class="hidden absolute right-3 px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white bg-slate-200/80 dark:bg-slate-700 rounded-md transition">
+          クリア
+        </button>
+      </div>
+
+      <!-- 検索オプション＆五十音インデックス -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mt-2.5">
+        <!-- 検索モード切替ピル -->
+        <div class="flex items-center gap-1 text-xs">
+          <button data-mode="all" class="mode-btn px-2.5 py-1 rounded-lg font-medium bg-brand-600 text-white shadow-xs transition">
+            すべて検索
+          </button>
+          <button data-mode="headword" class="mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+            見出し語のみ
+          </button>
+          <button data-mode="prefix" class="mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition">
+            前方一致
+          </button>
+        </div>
+
+        <!-- 検索ヒット件数表示 -->
+        <div class="flex items-center justify-between sm:justify-end gap-3 text-xs text-slate-500 dark:text-slate-400">
+          <span id="result-status">読み込み中...</span>
+        </div>
+      </div>
+
+      <!-- 五十音クイックフィルター（横スクロール対応） -->
+      <div id="kana-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar pt-2 mt-2 border-t border-slate-100 dark:border-slate-800/80">
+        <!-- JSで動的に五十音ボタンを生成 -->
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ領域 -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-4">
+    
+    <!-- 外部ファイル未検出時のガイドバナー（必要時のみ表示） -->
+    <div id="fallback-notice" class="hidden mb-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div>
+        <span class="font-bold">💡 プレビューモードで動作中：</span>
+        現在サンプルデータを表示しています。全データを使うには、このHTMLと同じフォルダに <code class="px-1 py-0.5 bg-amber-200/60 dark:bg-amber-900 rounded">dictionary_data_7.js</code> を置くか、右上の「データ読込」からファイルを選択してください。
+      </div>
+    </div>
+
+    <!-- 辞書エントリ一覧コンテナ -->
+    <div id="results-container" class="space-y-3">
+      <!-- カードが動的に描画されます -->
+    </div>
+
+    <!-- もっと見るボタン（大量ヒット時のページネーション） -->
+    <div id="load-more-wrapper" class="hidden mt-6 text-center">
+      <button id="load-more-btn" class="px-6 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-medium text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-slate-800 shadow-xs transition">
+        さらに表示する
+      </button>
+    </div>
+
+    <!-- 検索結果0件時の表示 -->
+    <div id="empty-state" class="hidden py-16 text-center">
+      <div class="inline-flex items-center justify-center w-14 h-14 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 mb-3">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+      </div>
+      <h3 class="text-base font-bold text-slate-700 dark:text-slate-200">該当する語句が見つかりませんでした</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">別のキーワードやひらがな表記、インドネシア語の綴りでお試しください。</p>
+    </div>
+  </main>
+
+  <!-- コピー通知トースト -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div class="px-4 py-2 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-medium shadow-lg flex items-center gap-1.5">
+      <svg class="w-4 h-4 text-emerald-400 dark:text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+      </svg>
+      <span id="toast-message">コピーしました</span>
+    </div>
+  </div>
+
+  <!-- トップへ戻るボタン -->
+  <button id="scroll-top-btn" class="hidden fixed bottom-5 right-5 z-40 p-3 rounded-full bg-brand-600 text-white shadow-lg hover:bg-brand-700 transition" aria-label="一番上へ戻る">
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"/>
+    </svg>
+  </button>
+
+  <script>
+    /**
+     * 日・インドネシア語 Web辞書アプリケーション
+     * window.DICTIONARY_DATA を読み込み、高速検索・整形表示・単語帳保存を提供
+     */
+
+    // 外部JSが見つからない場合の最小サンプルデータ
+    const FALLBACK_SAMPLE_DATA = [
+      { id: 1, headword: "あ（と驚く）", reading: "あ", norm_reading: "あ", body: "Ah, Aduh, ああ、（ため息）aduh, duhai（歎き）；（感嘆）Amboil/ wahai； （嘆息）Astaga/ astagfirullah, （応答）yal, Oh ya！ あ>いう（あんな） begitu, seperti itu, ああでもない、こうでもない pusing belit, belat-belit" },
+      { id: 2, headword: "あい・藍", reading: "あい", norm_reading: "あい", body: "nila, tarum（藍草）、nilakandi（サファイア色）、biru tua, senam, indigo" },
+      { id: 3, headword: "あい・愛", reading: "あい", norm_reading: "あい", body: "cinta, kasih, sayang, asmara（異性に対して）, cinta-berahi（恋情）, kasih sayang（愛情）, cinta-menyinta/ percintaan（恋愛）, 愛する（men）-cinta（i）, kasih（i）, sayang, menyayangi（子供などを）, menaruh cinta（kasih） pada, menyukai, berasmara 愛慕する merasa rindu pada 〜, dendam dengan berahi愛らしい manis, mungil, cantik mungil 互いに愛し合う bercinta-cintaan, berpacar-pacaran, asyik dan masyik, berkasihan, bersuka-sukaan, bertanam-tanam kasih 心から愛する gila asyik （berahi, hati）愛するもの buah hati（愛児等）愛の言葉を交わす bercumbu-cumbu; istimtak（夫婦間で愛を囁く）愛の巣 rumah-tangga bagi dua sejoli" },
+      { id: 20, headword: "あいさつ・挨拶", reading: "あいさつ", norm_reading: "あいさつ", body: "（kata） sambutan, salam, sapaan, （per）tutur （an）, （古）ruadat, tahniah, penerimaan, persalaman 挨拶する bersalam, bersalaman dgn, memberi salam, memberi tabik, menegur（言葉をかけ）, berteguran（互いに挨拶する）, memberi tahniah kpd ..., mengucapkan selamat（祝辞を述べる）, mengucapkan syukur（感謝の挨拶をする）, bersalam-salaman/ bersahut-sahutan（挨拶を交わす）, beri hormat, beri selamat, menanggapi 挨拶に答える membalas （menjawab） salam minta tabik（墓地に入るときの挨拶）［何か冷たい挨拶だった Sapaannya agak dingin.］" },
+      { id: 27, headword: "アイスクリーム", reading: "アイスクリーム", norm_reading: "あいすくりーむ", body: "eskrim" }
+    ];
+
+    // アプリケーション状態管理
+    const state = {
+      allData: [],
+      filteredData: [],
+      displayedCount: 0,
+      PAGE_SIZE: 60,
+      query: "",
+      mode: "all",           // 'all' | 'headword' | 'prefix'
+      selectedKana: "ALL",   // 'ALL' または 'あ', 'い', 'う'...
+      onlyBookmarks: false,
+      bookmarks: new Set(JSON.parse(localStorage.getItem("jp_id_dict_bookmarks") || "[]"))
+    };
+
+    // 五十音インデックス定義（清音ベース）
+    const KANA_LIST = [
+      "ALL",
+      "あ", "い", "う", "え", "お",
+      "か", "き", "く", "け", "こ",
+      "さ", "し", "す", "せ", "そ",
+      "た", "ち", "つ", "て", "と",
+      "な", "に", "ぬ", "ね", "の",
+      "は", "ひ", "ふ", "へ", "ほ",
+      "ま", "み", "む", "め", "も",
+      "や", "ゆ", "よ",
+      "ら", "り", "る", "れ", "ろ",
+      "わ"
+    ];
+
+    // 濁音・半濁音を清音へ正規化（五十音フィルター用）
+    const DAKUTEN_MAP = {
+      'が':'か','ぎ':'き','ぐ':'く','げ':'け','ご':'こ',
+      'ざ':'さ','じ':'し','ず':'す','ぜ':'せ','ぞ':'そ',
+      'だ':'た','ぢ':'ち','づ':'つ','で':'て','ど':'と',
+      'ば':'は','び':'ひ','ぶ':'ふ','べ':'へ','ぼ':'ほ',
+      'ぱ':'は','ぴ':'ひ','ぷ':'ふ','ぺ':'へ','ぽ':'ほ',
+      'ぁ':'あ','ぃ':'い','ぅ':'う','ぇ':'え','ぉ':'お',
+      'ゃ':'や','ゅ':'ゆ','ょ':'よ','っ':'つ'
+    };
+
+    // カタカナをひらがなへ変換
+    function toHiragana(str) {
+      return str.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
+    }
+
+    // 先頭文字の五十音グループ取得
+    function getFirstKanaGroup(normReading) {
+      if (!normReading) return "";
+      const cleaned = toHiragana(normReading).replace(/^[〜・（）\(\)\s]+/, "");
+      const first = cleaned.charAt(0);
+      return DAKUTEN_MAP[first] || first;
+    }
+
+    // データの初期化とインデックス付与
+    function initData(rawList, isFallback = false) {
+      state.allData = rawList.map((item, idx) => {
+        const hw = item.headword || "";
+        const norm = item.norm_reading || toHiragana(item.reading || hw);
+        const body = item.body || "";
+        return {
+          id: item.id ?? idx + 1,
+          headword: hw,
+          reading: item.reading || "",
+          norm_reading: norm,
+          body: body,
+          kanaGroup: getFirstKanaGroup(norm),
+          // 高速検索用の小文字化キャッシュ
+          _hwLower: (hw + " " + norm).toLowerCase(),
+          _fullLower: (hw + " " + norm + " " + body).toLowerCase()
+        };
+      });
+
+      document.getElementById("total-count-badge").textContent = `収録: ${state.allData.length.toLocaleString()}語`;
+      const notice = document.getElementById("fallback-notice");
+      if (isFallback) {
+        notice.classList.remove("hidden");
+      } else {
+        notice.classList.add("hidden");
+      }
+
+      updateBookmarkBadge();
+      applyFilters();
+    }
+
+    // HTMLエスケープ
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // 検索キーワードのハイライト処理
+    function highlightText(escapedText, query) {
+      if (!query) return escapedText;
+      const tokens = query.trim().split(/\s+/).filter(Boolean);
+      if (tokens.length === 0) return escapedText;
+
+      // 正規表現の特殊文字をエスケープ
+      const pattern = tokens
+        .map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+        .join("|");
+      const regex = new RegExp(`(${pattern})`, "gi");
+      return escapedText.replace(regex, "<mark>$1</mark>");
+    }
+
+    /**
+     * 辞書本文（body）を読みやすく装飾・整形する
+     * ・［例文］をバッジ風ボックスに変換
+     * ・（補足）を控えめなグレー文字に
+     * ・インドネシア語と日本語の切れ目を視覚的に整理
+     */
+    function formatBodyHtml(rawBody, query) {
+      let html = escapeHtml(rawBody);
+
+      // 例文ブラケット ［...］ または [...] をピル型カード風に強調
+      html = html.replace(/［([^］]+)］/g, (match, inner) => {
+        return `<span class="inline-block my-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 text-xs sm:text-[13px] leading-relaxed"><span class="text-brand-600 dark:text-brand-400 font-bold mr-1">例</span>${inner}</span>`;
+      });
+
+      // 補足括弧 （...） を少し落ち着いた色調に
+      html = html.replace(/（([^）]+)）/g, '<span class="text-slate-500 dark:text-slate-400 text-xs sm:text-[13px]">（$1）</span>');
+
+      // 矢印参照 → を強調
+      html = html.replace(/→\s*([^\s、。,;；\[\(（]+)/g, '<span class="inline-flex items-center text-brand-600 dark:text-brand-400 font-medium">→$1</span>');
+
+      // キーワードハイライト適用（HTMLタグ内は除外して置換）
+      if (query && query.trim()) {
+        const parts = html.split(/(<[^>]+>)/g);
+        html = parts.map(part => {
+          if (part.startsWith("<")) return part;
+          return highlightText(part, query);
+        }).join("");
+      }
+
+      return html;
+    }
+
+    // フィルタリング実行
+    function applyFilters() {
+      const q = state.query.trim().toLowerCase();
+      const tokens = q ? q.split(/\s+/) : [];
+
+      state.filteredData = state.allData.filter(item => {
+        // 1. 単語帳モード
+        if (state.onlyBookmarks && !state.bookmarks.has(item.id)) {
+          return false;
+        }
+
+        // 2. 五十音フィルター
+        if (state.selectedKana !== "ALL" && item.kanaGroup !== state.selectedKana) {
+          return false;
+        }
+
+        // 3. テキスト検索
+        if (tokens.length > 0) {
+          if (state.mode === "prefix") {
+            return item.headword.toLowerCase().startsWith(q) || item.norm_reading.toLowerCase().startsWith(q);
+          } else if (state.mode === "headword") {
+            return tokens.every(t => item._hwLower.includes(t));
+          } else {
+            return tokens.every(t => item._fullLower.includes(t));
+          }
+        }
+
+        return true;
+      });
+
+      // 検索語がある場合、見出し語に完全一致・前方一致するものを上位にソート
+      if (q && state.mode === "all") {
+        state.filteredData.sort((a, b) => {
+          const aExact = a.norm_reading === q || a.headword.toLowerCase() === q ? 0 : 1;
+          const bExact = b.norm_reading === q || b.headword.toLowerCase() === q ? 0 : 1;
+          if (aExact !== bExact) return aExact - bExact;
+
+          const aPrefix = a._hwLower.startsWith(q) ? 0 : 1;
+          const bPrefix = b._hwLower.startsWith(q) ? 0 : 1;
+          if (aPrefix !== bPrefix) return aPrefix - bPrefix;
+
+          const aInHw = a._hwLower.includes(q) ? 0 : 1;
+          const bInHw = b._hwLower.includes(q) ? 0 : 1;
+          return aInHw - bInHw;
+        });
+      }
+
+      renderResults(true);
+    }
+
+    // 結果描画
+    function renderResults(reset = false) {
+      const container = document.getElementById("results-container");
+      const emptyState = document.getElementById("empty-state");
+      const loadMoreWrapper = document.getElementById("load-more-wrapper");
+      const statusEl = document.getElementById("result-status");
+
+      if (reset) {
+        container.innerHTML = "";
+        state.displayedCount = 0;
+      }
+
+      const total = state.filteredData.length;
+      statusEl.textContent = state.onlyBookmarks
+        ? `単語帳: ${total.toLocaleString()} 件`
+        : `該当: ${total.toLocaleString()} 件`;
+
+      if (total === 0) {
+        emptyState.classList.remove("hidden");
+        loadMoreWrapper.classList.add("hidden");
+        return;
+      }
+      emptyState.classList.add("hidden");
+
+      const nextSlice = state.filteredData.slice(state.displayedCount, state.displayedCount + state.PAGE_SIZE);
+      const fragment = document.createDocumentFragment();
+
+      nextSlice.forEach(entry => {
+        const isBookmarked = state.bookmarks.has(entry.id);
+        const card = document.createElement("article");
+        card.className = "group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-brand-300 dark:hover:border-brand-700 transition-all";
+
+        // 見出し語を「読み」と「漢字表記」に分割して見やすく表示
+        const hwParts = entry.headword.split("・");
+        const primaryHw = escapeHtml(hwParts[0]);
+        const subHw = hwParts.length > 1 ? escapeHtml(hwParts.slice(1).join("・")) : "";
+
+        const highlightedPrimary = highlightText(primaryHw, state.query);
+        const highlightedSub = subHw ? highlightText(subHw, state.query) : "";
+        const formattedBody = formatBodyHtml(entry.body, state.query);
+
+        card.innerHTML = `
+          <div class="flex items-start justify-between gap-3 mb-2">
+            <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                ${highlightedPrimary}
+              </h2>
+              ${highlightedSub ? `<span class="text-sm sm:text-base font-semibold text-brand-600 dark:text-brand-400">【${highlightedSub}】</span>` : ""}
+              <span class="text-[11px] font-mono text-slate-400 dark:text-slate-500">#${entry.id}</span>
+            </div>
+
+            <!-- アクション（コピー・ブックマーク） -->
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                onclick="copyEntry(${entry.id})"
+                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                title="見出し語と訳をコピー"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+                </svg>
+              </button>
+              <button
+                onclick="toggleBookmark(${entry.id}, this)"
+                class="p-1.5 rounded-lg ${isBookmarked ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800'} transition"
+                title="単語帳に保存"
+              >
+                <svg class="w-4 h-4" fill="${isBookmarked ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed break-words">
+            ${formattedBody}
+          </div>
+        `;
+        fragment.appendChild(card);
+      });
+
+      container.appendChild(fragment);
+      state.displayedCount += nextSlice.length;
+
+      if (state.displayedCount < total) {
+        loadMoreWrapper.classList.remove("hidden");
+        document.getElementById("load-more-btn").textContent =
+          `さらに表示する（残り ${(total - state.displayedCount).toLocaleString()} 件）`;
+      } else {
+        loadMoreWrapper.classList.add("hidden");
+      }
+    }
+
+    // 五十音バー生成
+    function buildKanaBar() {
+      const bar = document.getElementById("kana-bar");
+      bar.innerHTML = "";
+      KANA_LIST.forEach(kana => {
+        const btn = document.createElement("button");
+        const isActive = state.selectedKana === kana;
+        btn.textContent = kana === "ALL" ? "すべて" : kana;
+        btn.className = `shrink-0 px-2.5 py-1 rounded-md text-xs font-medium transition ${
+          isActive
+            ? "bg-slate-800 text-white dark:bg-brand-500 dark:text-white shadow-xs"
+            : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
+        }`;
+        btn.addEventListener("click", () => {
+          state.selectedKana = kana;
+          buildKanaBar();
+          applyFilters();
+        });
+        bar.appendChild(btn);
+      });
+    }
+
+    // クリップボードコピー（iFrame制限対応）
+    window.copyEntry = function(id) {
+      const entry = state.allData.find(d => d.id === id);
+      if (!entry) return;
+      const text = `${entry.headword}\n${entry.body}`;
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast(`「${entry.headword}」をコピーしました`);
+      } catch (e) {
+        showToast("コピーに失敗しました");
+      }
+      document.body.removeChild(textarea);
+    };
+
+    // ブックマーク登録・解除
+    window.toggleBookmark = function(id, btnEl) {
+      if (state.bookmarks.has(id)) {
+        state.bookmarks.delete(id);
+        showToast("単語帳から解除しました");
+      } else {
+        state.bookmarks.add(id);
+        showToast("単語帳に保存しました");
+      }
+      localStorage.setItem("jp_id_dict_bookmarks", JSON.stringify([...state.bookmarks]));
+      updateBookmarkBadge();
+
+      if (state.onlyBookmarks) {
+        applyFilters();
+      } else {
+        // ボタンの見た目だけ即座に更新
+        const active = state.bookmarks.has(id);
+        btnEl.className = `p-1.5 rounded-lg ${active ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800'} transition`;
+        btnEl.querySelector("svg").setAttribute("fill", active ? "currentColor" : "none");
+      }
+    };
+
+    function updateBookmarkBadge() {
+      document.getElementById("bookmark-count").textContent = state.bookmarks.size;
+    }
+
+    // トースト通知表示
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toast-message").textContent = msg;
+      toast.classList.remove("opacity-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add("opacity-0");
+      }, 1800);
+    }
+
+    // イベントリスナー設定
+    document.addEventListener("DOMContentLoaded", () => {
+      buildKanaBar();
+
+      // 検索入力（デバウンス処理）
+      const searchInput = document.getElementById("search-input");
+      const clearBtn = document.getElementById("clear-search-btn");
+      let debounceTimer = null;
+
+      searchInput.addEventListener("input", (e) => {
+        state.query = e.target.value;
+        clearBtn.classList.toggle("hidden", !state.query);
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          applyFilters();
+        }, 120);
+      });
+
+      clearBtn.addEventListener("click", () => {
+        searchInput.value = "";
+        state.query = "";
+        clearBtn.classList.add("hidden");
+        searchInput.focus();
+        applyFilters();
+      });
+
+      // 検索モード切替
+      document.querySelectorAll(".mode-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.mode = btn.dataset.mode;
+          document.querySelectorAll(".mode-btn").forEach(b => {
+            b.className = "mode-btn px-2.5 py-1 rounded-lg font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 transition";
+          });
+          btn.className = "mode-btn px-2.5 py-1 rounded-lg font-medium bg-brand-600 text-white shadow-xs transition";
+          applyFilters();
+        });
+      });
+
+      // 単語帳フィルター切替
+      const bmBtn = document.getElementById("toggle-bookmarks-btn");
+      bmBtn.addEventListener("click", () => {
+        state.onlyBookmarks = !state.onlyBookmarks;
+        if (state.onlyBookmarks) {
+          bmBtn.classList.add("ring-2", "ring-amber-400", "bg-amber-50", "dark:bg-amber-950/50");
+        } else {
+          bmBtn.classList.remove("ring-2", "ring-amber-400", "bg-amber-50", "dark:bg-amber-950/50");
+        }
+        applyFilters();
+      });
+
+      // もっと見るボタン
+      document.getElementById("load-more-btn").addEventListener("click", () => {
+        renderResults(false);
+      });
+
+      // ダークモード切替
+      const themeToggle = document.getElementById("theme-toggle");
+      if (localStorage.getItem("theme") === "dark" ||
+          (!localStorage.getItem("theme") && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+        document.documentElement.classList.add("dark");
+      }
+      themeToggle.addEventListener("click", () => {
+        document.documentElement.classList.toggle("dark");
+        localStorage.setItem("theme", document.documentElement.classList.contains("dark") ? "dark" : "light");
+      });
+
+      // 手動ファイル読み込み（.json / .js 対応）
+      document.getElementById("file-loader").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            let content = ev.target.result.trim();
+            // JS形式 ("window.DICTIONARY_DATA = [...];") の場合はJSON部分だけ抽出
+            if (content.startsWith("window.DICTIONARY_DATA")) {
+              content = content.replace(/^window\.DICTIONARY_DATA\s*=\s*/, "").replace(/;\s*$/, "");
+            }
+            const parsed = JSON.parse(content);
+            if (Array.isArray(parsed)) {
+              initData(parsed, false);
+              showToast(`${parsed.length.toLocaleString()}件の辞書データを読み込みました`);
+            }
+          } catch (err) {
+            showToast("ファイルの読み込みに失敗しました");
+          }
+        };
+        reader.readAsText(file, "utf-8");
+      });
+
+      // スクロールトップボタン
+      const scrollTopBtn = document.getElementById("scroll-top-btn");
+      window.addEventListener("scroll", () => {
+        scrollTopBtn.classList.toggle("hidden", window.scrollY < 400);
+      });
+      scrollTopBtn.addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      // 辞書データのロード判定
+      if (Array.isArray(window.DICTIONARY_DATA) && window.DICTIONARY_DATA.length > 0) {
+        initData(window.DICTIONARY_DATA, false);
+      } else {
+        initData(FALLBACK_SAMPLE_DATA, true);
+      }
+    });
+  </script>
+</body>
+</html>
