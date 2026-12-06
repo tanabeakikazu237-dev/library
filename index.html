@@ -102,6 +102,7 @@
             </h1>
             <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
               日本語・インドネシア語 辞典 <span id="total-count-badge" class="ml-1 font-medium text-brand-600 dark:text-brand-400"></span>
+              <span class="ml-1 text-[10px] text-slate-400">v2.2</span>
             </p>
           </div>
         </div>
@@ -343,11 +344,11 @@
      */
     function unpackMergedEntries(rawList) {
       const unpacked = [];
-      // 例文括弧［...］を退避するためのプレースホルダ処理
-      const inlineHwRegex = /(?:^|(?<=[a-zA-Z0-9\)\]」』\s,，、]))(?=[〜]?[ぁ-んァ-ヶー]{2,16}・(?:（[^）]{1,12}）)?[一-龠々ァ-ヶぁ-んー（）\(\)/／]{1,24}\s*(?=[A-Za-z0-9（\(\[「『→=＝\*※]))/g;
+      // 前の訳語（英数字・閉じ括弧・読点等）の直後に現れる「ひらがな・漢字」や「カタカナ語」見出しの手前に改行マーカーを挿入
+      const insertSplitMarkerRe = /(^|[a-zA-Z0-9\)\]」』,，、。．])(\s*)(?=(?:[〜]?[ぁ-んァ-ヶー]{1,18}・(?:（[^）]{1,15}）)?[一-龠々ァ-ヶぁ-んー（）\(\)/／・]{1,28}|[ァ-ヶー]{2,20})\s*(?=[A-Za-z0-9（\(\[「『→=＝\*※]))/g;
+      const hwSplitRe = /^([〜]?[ぁ-んァ-ヶー]{1,18}・(?:（[^）]{1,15}）)?[一-龠々ァ-ヶぁ-んー（）\(\)/／・]{1,28}|[ァ-ヶー]{2,20})\s*(.*)$/;
 
       rawList.forEach(item => {
-        const baseHw = (item.headword || "").trim();
         const baseBody = (item.body || "").trim();
         if (!baseBody) {
           unpacked.push(item);
@@ -362,7 +363,8 @@
           return token;
         });
 
-        const segments = maskedBody.split(inlineHwRegex).map(s => s.trim()).filter(Boolean);
+        const marked = maskedBody.replace(insertSplitMarkerRe, "$1\n");
+        const segments = marked.split("\n").map(s => s.trim()).filter(Boolean);
 
         // 分割が発生しなかった場合はそのまま追加
         if (segments.length <= 1) {
@@ -380,7 +382,6 @@
         });
 
         // 2番目以降のセグメントを「新見出し語 + 本文」に分離して独立エントリ化
-        const hwSplitRe = /^([〜]?[ぁ-んァ-ヶー]{2,16}・(?:（[^）]{1,12}）)?[一-龠々ァ-ヶぁ-んー（）\(\)/／]{1,24})\s*(.*)$/;
         for (let i = 1; i < segments.length; i++) {
           const restored = restoreBrackets(segments[i]);
           const m = restored.match(hwSplitRe);
@@ -481,12 +482,19 @@
     function formatBodyHtml(rawBody, query) {
       let html = escapeHtml(rawBody);
 
+      // 例文［...］の装飾
       html = html.replace(/［([^］]+)］/g, (match, inner) => {
-        return `<span class="inline-block my-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 text-xs sm:text-[13px] leading-relaxed"><span class="text-brand-600 dark:text-brand-400 font-bold mr-1">例</span>${inner}</span>`;
+        return `<div class="my-2 px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border-l-4 border-brand-500 text-slate-700 dark:text-slate-200 text-xs sm:text-[13px] leading-relaxed"><span class="inline-block px-1.5 py-0.2 mr-1.5 rounded bg-brand-600 text-white text-[10px] font-bold">例文</span>${inner}</div>`;
       });
 
+      // 補足説明（...）の装飾
       html = html.replace(/（([^）]+)）/g, '<span class="text-slate-500 dark:text-slate-400 text-xs sm:text-[13px]">（$1）</span>');
-      html = html.replace(/→\s*([^\s、。,;；\[\(（]+)/g, '<span class="inline-flex items-center text-brand-600 dark:text-brand-400 font-medium">→$1</span>');
+
+      // 参照矢印 → の装飾
+      html = html.replace(/→\s*([^\s、。,;；\[\(（]+)/g, '<span class="inline-flex items-center px-1.5 py-0.2 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold text-xs sm:text-[13px]">→ $1</span>');
+
+      // 本文中の小見出し・派生語（日本語フレーズの直後にインドネシア語訳が続く箇所）を太字強調
+      html = html.replace(/(^|\s)([一-龠々ぁ-んァ-ヶー〜]{2,14}(?:する|な|に|の|を|が|と|へ|で)?)(?=\s+[a-zA-Z（\(])/g, '$1<strong class="font-bold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4">$2</strong>');
 
       if (query && query.trim()) {
         const parts = html.split(/(<[^>]+>)/g);
@@ -584,7 +592,7 @@
       nextSlice.forEach(entry => {
         const isBookmarked = state.bookmarks.has(entry.id);
         const card = document.createElement("article");
-        card.className = "group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-brand-300 dark:hover:border-brand-700 transition-all";
+        card.className = "group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs hover:shadow-md hover:border-brand-400 dark:hover:border-brand-600 transition-all";
 
         const hwParts = entry.headword.split("・");
         const primaryHw = escapeHtml(hwParts[0]);
@@ -595,22 +603,27 @@
         const formattedBody = formatBodyHtml(entry.body, state.query);
 
         card.innerHTML = `
-          <div class="flex items-start justify-between gap-3 mb-2">
-            <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-              <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+          <!-- 見出しヘッダー領域（背景色＋下線区切りで視認性を強化） -->
+          <div class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800">
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+              <span class="px-2 py-0.5 rounded-md bg-brand-600 text-white text-[11px] font-bold tracking-wide shadow-2xs">
                 ${escapeHtml(entry.kanaRow)}
               </span>
-              <h2 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight leading-snug">
                 ${highlightedPrimary}
               </h2>
-              ${highlightedSub ? `<span class="text-sm sm:text-base font-semibold text-brand-600 dark:text-brand-400">【${highlightedSub}】</span>` : ""}
-              <span class="text-[11px] font-mono text-slate-400 dark:text-slate-500">#${entry.id}</span>
+              ${highlightedSub ? `
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-brand-100/80 dark:bg-brand-950/80 border border-brand-200 dark:border-brand-800 text-base sm:text-lg font-bold text-brand-800 dark:text-brand-200">
+                  ${highlightedSub}
+                </span>
+              ` : ""}
+              <span class="text-[11px] font-mono text-slate-400 dark:text-slate-500 ml-0.5">#${entry.id}</span>
             </div>
 
             <div class="flex items-center gap-1 shrink-0">
               <button
                 onclick="copyEntry(${entry.id})"
-                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                class="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-white dark:hover:bg-slate-700 border border-transparent hover:border-slate-200 dark:hover:border-slate-600 transition"
                 title="見出し語と訳をコピー"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -619,7 +632,7 @@
               </button>
               <button
                 onclick="toggleBookmark(${entry.id}, this)"
-                class="p-1.5 rounded-lg ${isBookmarked ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800'} transition"
+                class="p-2 rounded-lg ${isBookmarked ? 'text-amber-500 bg-amber-100/80 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-800' : 'text-slate-500 dark:text-slate-400 hover:text-amber-500 hover:bg-white dark:hover:bg-slate-700 border border-transparent hover:border-slate-200 dark:hover:border-slate-600'} transition"
                 title="単語帳に保存"
               >
                 <svg class="w-4 h-4" fill="${isBookmarked ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24">
@@ -629,7 +642,8 @@
             </div>
           </div>
 
-          <div class="text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed break-words">
+          <!-- 訳語・解説本文領域 -->
+          <div class="px-4 sm:px-5 py-3.5 text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed break-words">
             ${formattedBody}
           </div>
         `;
