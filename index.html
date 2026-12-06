@@ -337,11 +337,84 @@
       };
     }
 
+    /**
+     * 本文(body)内に飲み込まれて連結してしまった見出し語（「ひらがな・漢字」等）を
+     * 自動検出して個別の辞書エントリに分離・復元する（例文［...］内は保護）
+     */
+    function unpackMergedEntries(rawList) {
+      const unpacked = [];
+      // 例文括弧［...］を退避するためのプレースホルダ処理
+      const inlineHwRegex = /(?:^|(?<=[a-zA-Z0-9\)\]」』\s,，、]))(?=[〜]?[ぁ-んァ-ヶー]{2,16}・(?:（[^）]{1,12}）)?[一-龠々ァ-ヶぁ-んー（）\(\)/／]{1,24}\s*(?=[A-Za-z0-9（\(\[「『→=＝\*※]))/g;
+
+      rawList.forEach(item => {
+        const baseHw = (item.headword || "").trim();
+        const baseBody = (item.body || "").trim();
+        if (!baseBody) {
+          unpacked.push(item);
+          return;
+        }
+
+        // 例文［...］内での誤分割を防ぐため一時退避
+        const brackets = [];
+        const maskedBody = baseBody.replace(/［[^］]*］/g, match => {
+          const token = `__BRACKET_${brackets.length}__`;
+          brackets.push(match);
+          return token;
+        });
+
+        const segments = maskedBody.split(inlineHwRegex).map(s => s.trim()).filter(Boolean);
+
+        // 分割が発生しなかった場合はそのまま追加
+        if (segments.length <= 1) {
+          unpacked.push(item);
+          return;
+        }
+
+        const restoreBrackets = str =>
+          str.replace(/__BRACKET_(\d+)__/g, (_, idx) => brackets[Number(idx)] || "");
+
+        // 先頭セグメントは元の見出し語の本文として保持
+        unpacked.push({
+          ...item,
+          body: restoreBrackets(segments[0])
+        });
+
+        // 2番目以降のセグメントを「新見出し語 + 本文」に分離して独立エントリ化
+        const hwSplitRe = /^([〜]?[ぁ-んァ-ヶー]{2,16}・(?:（[^）]{1,12}）)?[一-龠々ァ-ヶぁ-んー（）\(\)/／]{1,24})\s*(.*)$/;
+        for (let i = 1; i < segments.length; i++) {
+          const restored = restoreBrackets(segments[i]);
+          const m = restored.match(hwSplitRe);
+          if (m && m[1] && m[2]) {
+            const newHw = m[1].trim();
+            const newBody = m[2].trim();
+            const readingBase = newHw.split("・")[0].replace(/[（\(].*?[）\)]|[（）\(\)〜・]/g, "");
+            unpacked.push({
+              id: 0,
+              headword: newHw,
+              reading: readingBase,
+              norm_reading: toHiragana(readingBase),
+              body: newBody
+            });
+          } else {
+            // 万一見出し分離できない断片は直前エントリの末尾へ戻す
+            unpacked[unpacked.length - 1].body += " " + restored;
+          }
+        }
+      });
+
+      // 全件に連番IDを再付与
+      return unpacked.map((entry, idx) => ({
+        ...entry,
+        id: idx + 1
+      }));
+    }
+
     function initData(rawList, isFallback = false) {
-      const rowCounts = { ALL: rawList.length };
+      const normalizedList = isFallback ? rawList : unpackMergedEntries(rawList);
+      const rowCounts = { ALL: normalizedList.length };
       const charCounts = {};
 
-      state.allData = rawList.map((item, idx) => {
+      state.allData = normalizedList.map((item, idx) => {
         const hw = item.headword || "";
         const body = item.body || "";
         const info = extractReadingInfo(item);
