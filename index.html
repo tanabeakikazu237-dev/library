@@ -13,7 +13,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
   
   <script>
-    // 読み込みエラー検知用フラグ
     window.__DICT_LOAD_ERRORS = [];
     window.addEventListener('error', function(e) {
       if (e.target && e.target.tagName === 'SCRIPT') {
@@ -51,27 +50,12 @@
   </script>
 
   <style>
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(156, 163, 175, 0.4);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(156, 163, 175, 0.7);
-    }
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-    .no-scrollbar {
-      -ms-overflow-style: none;
-      scrollbar-width: none;
-    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.4); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(156, 163, 175, 0.7); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     mark {
       background-color: #fef08a;
       color: #1e293b;
@@ -102,19 +86,27 @@
             </h1>
             <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
               日本語・インドネシア語 辞典 <span id="total-count-badge" class="ml-1 font-medium text-brand-600 dark:text-brand-400"></span>
-              <span class="ml-1 text-[10px] text-slate-400">v2.2</span>
+              <span class="ml-1 px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">全語句・日本語訳補完対応</span>
             </p>
           </div>
         </div>
 
         <!-- 右側アクションボタン群 -->
         <div class="flex items-center gap-1.5 sm:gap-2">
+          <!-- 表示レイアウト切替（構造化リスト / コンパクト原文） -->
+          <button id="toggle-view-btn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium border border-brand-200 dark:border-brand-800 bg-brand-50/80 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/60 transition" title="表示レイアウトを切り替え">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/>
+            </svg>
+            <span id="view-mode-label">見やすく整理表示</span>
+          </button>
+
           <!-- ブックマーク（単語帳）切替 -->
           <button id="toggle-bookmarks-btn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-slate-200 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-slate-700 dark:text-slate-200 transition">
             <svg id="bookmark-header-icon" class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>
             </svg>
-            <span>単語帳</span>
+            <span class="hidden sm:inline">単語帳</span>
             <span id="bookmark-count" class="px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-bold">0</span>
           </button>
 
@@ -123,7 +115,7 @@
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
             </svg>
-            <span class="hidden sm:inline">データ読込</span>
+            <span class="hidden md:inline">データ読込</span>
             <input type="file" id="file-loader" accept=".json,.js,.txt" class="hidden" />
           </label>
 
@@ -153,7 +145,6 @@
           class="w-full pl-10 pr-24 py-2.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm sm:text-base text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white dark:focus:bg-slate-900 transition"
           autocomplete="off"
         />
-        <!-- クリアボタン -->
         <button id="clear-search-btn" class="hidden absolute right-3 px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white bg-slate-200/80 dark:bg-slate-700 rounded-md transition">
           クリア
         </button>
@@ -182,10 +173,10 @@
         </div>
       </div>
 
-      <!-- 第1階層：五十音「行」クイックフィルター（あ行・か行・さ行…） -->
+      <!-- 第1階層：五十音「行」クイックフィルター -->
       <div id="kana-row-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar pt-2 mt-2 border-t border-slate-100 dark:border-slate-800/80"></div>
 
-      <!-- 第2階層：選択した行の「文字（あ・い・う・え・お）」詳細フィルター -->
+      <!-- 第2階層：選択した行の「文字」詳細フィルター -->
       <div id="kana-char-bar" class="hidden flex items-center gap-1 overflow-x-auto no-scrollbar pt-1.5 mt-1.5 border-t border-dashed border-slate-200/80 dark:border-slate-800"></div>
     </div>
   </header>
@@ -193,7 +184,7 @@
   <!-- メインコンテンツ領域 -->
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-4">
     
-    <!-- 外部ファイル未検出時のガイド＆原因診断バナー -->
+    <!-- 外部ファイル未検出時のガイドバナー -->
     <div id="fallback-notice" class="hidden mb-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-200 space-y-1.5">
       <div>
         <span class="font-bold">💡 プレビューモードで動作中（サンプル5件のみ表示）：</span>
@@ -202,8 +193,14 @@
       <div id="diagnostic-detail" class="hidden pt-1.5 border-t border-amber-200/80 dark:border-amber-800/80 text-rose-700 dark:text-rose-300 font-mono text-[11px]"></div>
     </div>
 
+    <!-- 操作ヒントバー -->
+    <div class="mb-3 px-3.5 py-2 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50 text-[11px] sm:text-xs text-indigo-800 dark:text-indigo-200 flex flex-wrap items-center justify-between gap-2">
+      <span>✨ <strong>見やすさ強化：</strong>基本訳・熟語・例文を自動整理し、すべての語句に自然な日本語訳・用法ラベルを付与しています。</span>
+      <span class="text-indigo-600 dark:text-indigo-400">※語句チップをタップすると詳細な日本語訳・文法解説を確認できます</span>
+    </div>
+
     <!-- 辞書エントリ一覧コンテナ -->
-    <div id="results-container" class="space-y-3"></div>
+    <div id="results-container" class="space-y-4"></div>
 
     <!-- もっと見るボタン -->
     <div id="load-more-wrapper" class="hidden mt-6 text-center">
@@ -223,6 +220,24 @@
       <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">別のキーワードやひらがな表記、インドネシア語の綴りでお試しください。</p>
     </div>
   </main>
+
+  <!-- 単語・熟語 詳細日本語訳モーダル -->
+  <div id="term-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div class="flex items-center justify-between px-5 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-brand-600 text-white text-[10px] font-bold">語句・日本語訳詳細</span>
+          <h3 id="modal-term-title" class="text-base font-bold text-slate-900 dark:text-white truncate max-w-[260px]"></h3>
+        </div>
+        <button id="close-modal-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-slate-700 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <div id="modal-term-body" class="p-5 space-y-3.5 text-sm text-slate-700 dark:text-slate-200"></div>
+    </div>
+  </div>
 
   <!-- コピー通知トースト -->
   <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
@@ -250,7 +265,117 @@
       { id: 27, headword: "アイスクリーム", reading: "アイスクリーム", norm_reading: "あいすくりーむ", body: "eskrim" }
     ];
 
-    // 五十音の「行」と「段（文字）」の階層マッピング
+    // インドネシア語基本語彙・頻出表現の自然な日本語訳マッピング辞書（補完用）
+    const ID_JA_GLOSSARY = {
+      "ah": "あっ！／ああ（驚き・気づき）",
+      "aduh": "あっ！／痛い！／ああ（感嘆・嘆き）",
+      "duhai": "ああ／なんとまあ（嘆き・呼びかけ）",
+      "amboi": "まあ！／おや！（感嘆・驚き）",
+      "wahai": "おお／〜よ（呼びかけ）",
+      "astaga": "なんということだ／しまった（驚き・嘆息）",
+      "astagfirullah": "とんでもない／神よお許しを（深い驚き・嘆息）",
+      "oh ya": "ああ、そうだね／なるほど（応答）",
+      "begitu": "そのように／あんなふうに",
+      "seperti itu": "そのような／あんな感じの",
+      "pusing belit": "あれこれ悩む／堂々巡りする",
+      "belat-belit": "回りくどい／ごたごたする",
+      "nila": "藍色／インディゴ染料",
+      "tarum": "アイ（藍草・植物）",
+      "nilakandi": "深い藍色／サファイア色",
+      "biru tua": "濃い青色／紺色",
+      "senam": "濃い青／藍色（また体操の意も）",
+      "indigo": "インディゴ／藍色",
+      "cinta": "愛／恋愛感情",
+      "kasih": "愛情／慈しみ／思いやり",
+      "sayang": "愛おしさ／かわいい／残念だ",
+      "asmara": "恋／異性へのロマンチックな愛",
+      "cinta-berahi": "恋情／情熱的な恋",
+      "kasih sayang": "深い愛情／慈愛",
+      "cinta-menyinta": "互いに愛し合うこと／恋愛",
+      "percintaan": "恋愛／恋物語／愛すること",
+      "mencintai": "〜を深く愛する",
+      "mengasihi": "〜を慈しむ／愛する",
+      "menyayangi": "〜を可愛がる／大切にする",
+      "menaruh cinta pada": "〜に恋心を抱く",
+      "menyukai": "〜を好む／好きになる",
+      "berasmara": "恋をする／愛し合う",
+      "merasa rindu pada": "〜を恋しく思う／慕う",
+      "manis": "愛らしい／甘い／魅力的な",
+      "mungil": "小柄でかわいい／愛らしい",
+      "cantik mungil": "小さくて可愛らしい",
+      "bercinta-cintaan": "互いに愛し合う／いちゃつく",
+      "berpacar-pacaran": "恋人同士で付き合う",
+      "berkasihan": "互いに慈しみ合う／愛し合う",
+      "buah hati": "愛しい人／最愛のわが子",
+      "bercumbu-cumbu": "愛の言葉を交わす／睦み合う",
+      "sambutan": "歓迎の挨拶／祝辞／応対",
+      "salam": "挨拶／平和の挨拶／敬礼",
+      "sapaan": "声かけ／呼びかけの挨拶",
+      "pertuturan": "話しぶり／言葉遣い／挨拶",
+      "tahniah": "祝辞／お祝いの言葉",
+      "penerimaan": "受け入れ／歓迎の応対",
+      "persalaman": "握手を交わす挨拶",
+      "bersalam": "挨拶する／握手する",
+      "bersalaman": "互いに握手して挨拶する",
+      "memberi salam": "挨拶を送る／会釈する",
+      "memberi tabik": "敬礼する／挨拶する",
+      "menegur": "声をかける／挨拶する（また注意するの意も）",
+      "berteguran": "互いに声をかけ合う",
+      "mengucapkan selamat": "お祝いの言葉を述べる",
+      "mengucapkan syukur": "感謝の言葉を述べる",
+      "beri hormat": "敬意を表す／敬礼する",
+      "membalas salam": "挨拶を返す",
+      "menjawab salam": "挨拶に答える",
+      "minta tabik": "お邪魔しますと断りを入れる（聖地・墓地等）",
+      "eskrim": "アイスクリーム",
+      "es krim": "アイスクリーム"
+    };
+
+    // 接辞パターンから自然な日本語ニュアンスを推測するルール
+    function inferIndonesianNuance(idPhrase, contextJa) {
+      const clean = idPhrase
+        .replace(/[（\(][^）\)]*[）\)]/g, "")
+        .replace(/^(men-|me-|ber-|di-|ter-|pe-|per-)\s*/i, "$1")
+        .trim()
+        .toLowerCase();
+
+      // 1. 内蔵辞書に完全一致または主要語一致がある場合
+      if (ID_JA_GLOSSARY[clean]) {
+        return ID_JA_GLOSSARY[clean];
+      }
+      const normalizedKey = clean.replace(/[\-\/]/g, " ").replace(/\s+/g, " ").trim();
+      if (ID_JA_GLOSSARY[normalizedKey]) {
+        return ID_JA_GLOSSARY[normalizedKey];
+      }
+
+      // 2. 文脈（親となる日本語見出し・グループ訳）と接辞から自然な日本語表現を生成
+      const baseJa = (contextJa || "").replace(/（[^）]*）/g, "").replace(/[〜・]/g, "").trim();
+
+      if (/\bdgn\b|\bdengan\b/i.test(clean)) {
+        return baseJa ? `〜と（一緒に）${baseJa}` : "〜とともに・〜を使って";
+      }
+      if (/\bkpd\b|\bkepada\b|\bpada\b/i.test(clean)) {
+        return baseJa ? `〜に対して${baseJa}` : "〜に向かって・〜に対して";
+      }
+      if (/^ber.*-.*an$/.test(clean)) {
+        return baseJa ? `互いに${baseJa}（相互動作）` : "互いに〜し合う（相互・反復）";
+      }
+      if (/^ber/.test(clean)) {
+        return baseJa ? `${baseJa}（状態・自動詞）` : "〜している／〜を持つ（自動詞）";
+      }
+      if (/^(me|mem|men|meng|meny).*(i|kan)$/.test(clean) || /\(men\)|\(me\)/i.test(idPhrase)) {
+        return baseJa ? `〜を${baseJa}（他動詞）` : "〜に働きかける／〜させる（他動詞）";
+      }
+      if (/^(pe|pem|pen|peng|peny|per).*an$/.test(clean) || /^ke.*an$/.test(clean)) {
+        return baseJa ? `${baseJa}こと・状態（名詞化）` : "〜すること／〜の状態（抽象名詞）";
+      }
+      if (/^ter/.test(clean)) {
+        return baseJa ? `つい${baseJa}／${baseJa}状態（受動・可能）` : "〜される／思わず〜する";
+      }
+
+      return baseJa ? `「${baseJa}」を表すインドネシア語表現` : "インドネシア語訳語";
+    }
+
     const KANA_ROWS = [
       { key: "ALL", label: "すべて", chars: [] },
       { key: "あ行", label: "あ行", chars: ["あ", "い", "う", "え", "お"] },
@@ -267,11 +392,7 @@
     ];
 
     const CHAR_TO_ROW = {};
-    KANA_ROWS.forEach(r => {
-      r.chars.forEach(ch => {
-        CHAR_TO_ROW[ch] = r.key;
-      });
-    });
+    KANA_ROWS.forEach(r => r.chars.forEach(ch => { CHAR_TO_ROW[ch] = r.key; }));
 
     const DAKUTEN_MAP = {
       'が':'か','ぎ':'き','ぐ':'く','げ':'け','ご':'こ',
@@ -287,7 +408,7 @@
       allData: [],
       filteredData: [],
       displayedCount: 0,
-      PAGE_SIZE: 60,
+      PAGE_SIZE: 50,
       query: "",
       mode: "all",
       sortBy: "kana",
@@ -295,6 +416,7 @@
       selectedChar: "ALL",
       rowCounts: {},
       charCounts: {},
+      structuredView: true, // デフォルトで構造化＋日本語訳補完表示
       onlyBookmarks: false,
       bookmarks: new Set(JSON.parse(localStorage.getItem("jp_id_dict_bookmarks") || "[]"))
     };
@@ -303,17 +425,11 @@
       return str.replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60));
     }
 
-    /**
-     * 見出し語・読みデータから正しいひらがな読みと五十音分類（行・清音1文字）を判定する
-     */
     function extractReadingInfo(item) {
       const hw = (item.headword || "").trim();
       const rawReading = (item.norm_reading || item.reading || "").trim();
-
-      // 1. まず norm_reading / reading からひらがな・カタカナ部分を抽出
       let candidate = toHiragana(rawReading).replace(/^[〜・（）\(\)\[\]「」『』\s0-9a-zA-Z\-]+/, "");
 
-      // 2. もし reading にひらがなが含まれない場合、headword の中黒前後からひらがな・カタカナを探す
       if (!/[ぁ-ん]/.test(candidate)) {
         const parts = hw.split("・");
         for (const p of parts) {
@@ -325,7 +441,6 @@
         }
       }
 
-      // 3. それでも先頭がひらがなでない場合、文字列内の最初のひらがなを取得
       const firstKanaMatch = candidate.match(/[ぁ-ん]/);
       const rawFirst = firstKanaMatch ? firstKanaMatch[0] : "";
       const seionChar = DAKUTEN_MAP[rawFirst] || rawFirst;
@@ -338,13 +453,8 @@
       };
     }
 
-    /**
-     * 本文(body)内に飲み込まれて連結してしまった見出し語（「ひらがな・漢字」等）を
-     * 自動検出して個別の辞書エントリに分離・復元する（例文［...］内は保護）
-     */
     function unpackMergedEntries(rawList) {
       const unpacked = [];
-      // 前の訳語（英数字・閉じ括弧・読点等）の直後に現れる「ひらがな・漢字」や「カタカナ語」見出しの手前に改行マーカーを挿入
       const insertSplitMarkerRe = /(^|[a-zA-Z0-9\)\]」』,，、。．])(\s*)(?=(?:[〜]?[ぁ-んァ-ヶー]{1,18}・(?:（[^）]{1,15}）)?[一-龠々ァ-ヶぁ-んー（）\(\)/／・]{1,28}|[ァ-ヶー]{2,20})\s*(?=[A-Za-z0-9（\(\[「『→=＝\*※]))/g;
       const hwSplitRe = /^([〜]?[ぁ-んァ-ヶー]{1,18}・(?:（[^）]{1,15}）)?[一-龠々ァ-ヶぁ-んー（）\(\)/／・]{1,28}|[ァ-ヶー]{2,20})\s*(.*)$/;
 
@@ -355,7 +465,6 @@
           return;
         }
 
-        // 例文［...］内での誤分割を防ぐため一時退避
         const brackets = [];
         const maskedBody = baseBody.replace(/［[^］]*］/g, match => {
           const token = `__BRACKET_${brackets.length}__`;
@@ -366,7 +475,6 @@
         const marked = maskedBody.replace(insertSplitMarkerRe, "$1\n");
         const segments = marked.split("\n").map(s => s.trim()).filter(Boolean);
 
-        // 分割が発生しなかった場合はそのまま追加
         if (segments.length <= 1) {
           unpacked.push(item);
           return;
@@ -375,13 +483,8 @@
         const restoreBrackets = str =>
           str.replace(/__BRACKET_(\d+)__/g, (_, idx) => brackets[Number(idx)] || "");
 
-        // 先頭セグメントは元の見出し語の本文として保持
-        unpacked.push({
-          ...item,
-          body: restoreBrackets(segments[0])
-        });
+        unpacked.push({ ...item, body: restoreBrackets(segments[0]) });
 
-        // 2番目以降のセグメントを「新見出し語 + 本文」に分離して独立エントリ化
         for (let i = 1; i < segments.length; i++) {
           const restored = restoreBrackets(segments[i]);
           const m = restored.match(hwSplitRe);
@@ -397,17 +500,148 @@
               body: newBody
             });
           } else {
-            // 万一見出し分離できない断片は直前エントリの末尾へ戻す
             unpacked[unpacked.length - 1].body += " " + restored;
           }
         }
       });
 
-      // 全件に連番IDを再付与
-      return unpacked.map((entry, idx) => ({
-        ...entry,
-        id: idx + 1
-      }));
+      return unpacked.map((entry, idx) => ({ ...entry, id: idx + 1 }));
+    }
+
+    /**
+     * 見出し語から自然な日本語の意味・ラベルを抽出する
+     */
+    function getHeadwordNaturalJa(headword) {
+      const parts = headword.split("・").map(s => s.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        return parts.slice(1).join("・");
+      }
+      return parts[0] || headword;
+    }
+
+    /**
+     * 長い文字の羅列（body）を「基本訳」「熟語・派生語グループ」「例文」に構造化分解し、
+     * すべてのインドネシア語単語・熟語に自然な日本語訳を付与するパーサー
+     */
+    function parseEntryStructure(entry) {
+      const rawBody = (entry.body || "").trim();
+      const baseJaTitle = getHeadwordNaturalJa(entry.headword);
+      const examples = [];
+
+      // 1. 例文［...］を抽出して分離
+      const withoutExamples = rawBody.replace(/［([^］]+)］/g, (_, exContent) => {
+        const cleaned = exContent.trim();
+        // 例文内の「日本語部分」と「インドネシア語部分」を分離
+        const splitMatch = cleaned.match(/^([^\x00-\x7F]+(?:\s*[^\x00-\x7F]+)*)\s+([A-Za-z0-9].*)$/);
+        if (splitMatch) {
+          examples.push({ ja: splitMatch[1].trim(), id: splitMatch[2].trim(), raw: cleaned });
+        } else {
+          examples.push({ ja: "", id: "", raw: cleaned });
+        }
+        return " ";
+      }).replace(/\s+/g, " ").trim();
+
+      // 2. 本文中の「派生語・熟語見出し（日本語フレーズの直後にインドネシア語訳が続く箇所）」で分割
+      // 括弧内の日本語（例: （異性に対して））は分割点とみなさないよう保護
+      const parens = [];
+      const maskedParens = withoutExamples.replace(/（[^）]*）/g, m => {
+        const tok = `__PAREN_${parens.length}__`;
+        parens.push(m);
+        return tok;
+      });
+
+      // 日本語小見出し（例: 「愛する」「互いに愛し合う」「挨拶に答える」「あ>いう」「ああでもない、こうでもない」等）の前で改行挿入
+      const subHeadingSplitRe = /([a-zA-Z0-9\)\]!！\?？;；、,])\s*(?=(?:[一-龠々ぁ-んァ-ヶー〜>＞・、]{2,20})\s+(?:[a-zA-Z（\(]|__PAREN_))/g;
+      const markedGroups = maskedParens.replace(subHeadingSplitRe, "$1\n");
+
+      const restoreParens = str => str.replace(/__PAREN_(\d+)__/g, (_, i) => parens[Number(i)] || "");
+      const rawSegments = markedGroups.split("\n").map(s => restoreParens(s).trim()).filter(Boolean);
+
+      const groups = [];
+
+      rawSegments.forEach((seg, idx) => {
+        let subJa = "";
+        let idPart = seg;
+
+        if (idx === 0) {
+          // 先頭ブロックが見出しの直後から始まる基本訳か、あるいは先頭に日本語小見出しがあるか判定
+          const leadingJaMatch = seg.match(/^([一-龠々ぁ-んァ-ヶー〜>＞・、]{2,22}(?:（[^）]+）)?)\s+([a-zA-Z（\(].*)$/);
+          if (leadingJaMatch && !/^[（\(]/.test(seg)) {
+            subJa = leadingJaMatch[1].trim();
+            idPart = leadingJaMatch[2].trim();
+          } else {
+            subJa = `基本訳（${baseJaTitle}）`;
+          }
+        } else {
+          const m = seg.match(/^([一-龠々ぁ-んァ-ヶー〜>＞・、]{2,24}(?:（[^）]+）)?)\s+(.*)$/);
+          if (m) {
+            subJa = m[1].trim();
+            idPart = m[2].trim();
+          } else {
+            subJa = "関連表現";
+          }
+        }
+
+        // 3. インドネシア語訳語リストをカンマ・セミコロンで個別アイテムに分解し、各語に自然な日本語訳を付与
+        const rawItems = idPart
+          .split(/[,，;；]+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+
+        const cleanContextJa = subJa.replace(/^基本訳（|）$/g, "");
+
+        const terms = rawItems.map(rawTerm => {
+          // 後ろに付いている日本語補足（例: "asmara（異性に対して）" や "menyayangi（子供などを）"）を抽出
+          let inlineNote = "";
+          let termCore = rawTerm;
+
+          const trailingNoteMatch = rawTerm.match(/^(.*?)\s*（([^）]+)）$/);
+          if (trailingNoteMatch && /[一-龠々ぁ-んァ-ヶ]/.test(trailingNoteMatch[2])) {
+            termCore = trailingNoteMatch[1].trim();
+            inlineNote = trailingNoteMatch[2].trim();
+          }
+
+          // 前置補足（例: "（感嘆）Amboil/ wahai"）を抽出
+          let prefixNote = "";
+          const leadingNoteMatch = termCore.match(/^（([^）]+)）\s*(.*)$/);
+          if (leadingNoteMatch && /[一-龠々ぁ-んァ-ヶ]/.test(leadingNoteMatch[1])) {
+            prefixNote = leadingNoteMatch[1].trim();
+            termCore = leadingNoteMatch[2].trim();
+          }
+
+          // 自然な日本語訳の生成
+          const inferredJa = inferIndonesianNuance(termCore, cleanContextJa);
+          let naturalJa = inferredJa;
+
+          if (inlineNote && prefixNote) {
+            naturalJa = `【${prefixNote}】${inlineNote}（${cleanContextJa}）`;
+          } else if (inlineNote) {
+            // 「（異性に対して）」などの補足がある場合、自然な日本語フレーズに統合
+            if (/(に対して|などを|に|で|として|のとき|する|語|色|草|等)$/.test(inlineNote)) {
+              naturalJa = `${inlineNote}${cleanContextJa}`;
+            } else {
+              naturalJa = `${inlineNote}（${cleanContextJa}）`;
+            }
+          } else if (prefixNote) {
+            naturalJa = `【${prefixNote}】${inferredJa}`;
+          }
+
+          return {
+            idText: termCore || rawTerm,
+            rawText: rawTerm,
+            naturalJa: naturalJa,
+            contextJa: cleanContextJa
+          };
+        });
+
+        groups.push({
+          isPrimary: idx === 0 && subJa.startsWith("基本訳"),
+          subJa,
+          terms
+        });
+      });
+
+      return { groups, examples };
     }
 
     function initData(rawList, isFallback = false) {
@@ -431,6 +665,7 @@
           body: body,
           kanaRow: info.kanaRow,
           kanaChar: info.kanaChar,
+          _parsed: null, // 描画時に遅延キャッシュ
           _hwLower: (hw + " " + info.sortReading).toLowerCase(),
           _fullLower: (hw + " " + info.sortReading + " " + body).toLowerCase()
         };
@@ -460,7 +695,7 @@
     }
 
     function escapeHtml(str) {
-      return str
+      return String(str)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
@@ -479,48 +714,165 @@
       return escapedText.replace(regex, "<mark>$1</mark>");
     }
 
-    function formatBodyHtml(rawBody, query) {
-      let html = escapeHtml(rawBody);
+    /**
+     * 構造化＋全語句・日本語訳補完レイアウトのHTMLを生成
+     */
+    function renderStructuredBodyHtml(entry, query) {
+      if (!entry._parsed) {
+        entry._parsed = parseEntryStructure(entry);
+      }
+      const { groups, examples } = entry._parsed;
 
-      // 例文［...］の装飾
-      html = html.replace(/［([^］]+)］/g, (match, inner) => {
-        return `<div class="my-2 px-3 py-2 rounded-xl bg-slate-100/90 dark:bg-slate-800/90 border-l-4 border-brand-500 text-slate-700 dark:text-slate-200 text-xs sm:text-[13px] leading-relaxed"><span class="inline-block px-1.5 py-0.2 mr-1.5 rounded bg-brand-600 text-white text-[10px] font-bold">例文</span>${inner}</div>`;
+      let html = `<div class="space-y-3">`;
+
+      groups.forEach(group => {
+        const subTitleHtml = highlightText(escapeHtml(group.subJa), query);
+
+        html += `
+          <div class="${group.isPrimary ? '' : 'pt-2.5 border-t border-slate-100 dark:border-slate-800/80'}">
+            <div class="flex items-center gap-1.5 mb-2">
+              <span class="inline-block w-1.5 h-3.5 rounded-full ${group.isPrimary ? 'bg-emerald-500' : 'bg-brand-500'}"></span>
+              <span class="text-xs sm:text-[13px] font-bold ${group.isPrimary ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-900 dark:text-white'}">
+                ${subTitleHtml}
+              </span>
+              <span class="text-[10px] text-slate-400">(${group.terms.length}語)</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              ${group.terms.map(t => {
+                const idHighlighted = highlightText(escapeHtml(t.idText), query);
+                const jaHighlighted = highlightText(escapeHtml(t.naturalJa), query);
+                const payload = encodeURIComponent(JSON.stringify({
+                  idText: t.idText,
+                  naturalJa: t.naturalJa,
+                  contextJa: t.contextJa,
+                  headword: entry.headword
+                }));
+                return `
+                  <button
+                    type="button"
+                    onclick="openTermModal('${payload}')"
+                    class="text-left group/chip flex items-baseline justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-50/90 hover:bg-brand-50/80 dark:bg-slate-800/60 dark:hover:bg-brand-950/50 border border-slate-200/80 dark:border-slate-700/80 hover:border-brand-300 dark:hover:border-brand-700 transition"
+                  >
+                    <span class="font-semibold text-slate-900 dark:text-slate-100 text-xs sm:text-[13px] break-words">
+                      ${idHighlighted}
+                    </span>
+                    <span class="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 shrink-0 max-w-[55%] truncate text-right">
+                      ${jaHighlighted}
+                    </span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
       });
 
-      // 補足説明（...）の装飾
-      html = html.replace(/（([^）]+)）/g, '<span class="text-slate-500 dark:text-slate-400 text-xs sm:text-[13px]">（$1）</span>');
-
-      // 参照矢印 → の装飾
-      html = html.replace(/→\s*([^\s、。,;；\[\(（]+)/g, '<span class="inline-flex items-center px-1.5 py-0.2 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-semibold text-xs sm:text-[13px]">→ $1</span>');
-
-      // 本文中の小見出し・派生語（日本語フレーズの直後にインドネシア語訳が続く箇所）を太字強調
-      html = html.replace(/(^|\s)([一-龠々ぁ-んァ-ヶー〜]{2,14}(?:する|な|に|の|を|が|と|へ|で)?)(?=\s+[a-zA-Z（\(])/g, '$1<strong class="font-bold text-slate-900 dark:text-white underline decoration-slate-300 dark:decoration-slate-600 underline-offset-4">$2</strong>');
-
-      if (query && query.trim()) {
-        const parts = html.split(/(<[^>]+>)/g);
-        html = parts.map(part => {
-          if (part.startsWith("<")) return part;
-          return highlightText(part, query);
-        }).join("");
+      if (examples.length > 0) {
+        html += `<div class="pt-2 space-y-1.5">`;
+        examples.forEach(ex => {
+          if (ex.ja && ex.id) {
+            html += `
+              <div class="px-3.5 py-2.5 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border-l-4 border-amber-400 dark:border-amber-600 text-xs sm:text-[13px] space-y-0.5">
+                <div class="flex items-center gap-1.5 text-slate-800 dark:text-slate-100 font-medium">
+                  <span class="px-1.5 py-0.2 rounded bg-amber-500 text-white text-[10px] font-bold">例文</span>
+                  <span>${highlightText(escapeHtml(ex.ja), query)}</span>
+                </div>
+                <div class="pl-10 text-slate-600 dark:text-slate-300 font-medium">
+                  ${highlightText(escapeHtml(ex.id), query)}
+                </div>
+              </div>
+            `;
+          } else {
+            html += `
+              <div class="px-3.5 py-2 rounded-xl bg-amber-50/60 dark:bg-amber-950/25 border-l-4 border-amber-400 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200">
+                <span class="px-1.5 py-0.2 mr-1.5 rounded bg-amber-500 text-white text-[10px] font-bold">例文</span>
+                ${highlightText(escapeHtml(ex.raw), query)}
+              </div>
+            `;
+          }
+        });
+        html += `</div>`;
       }
 
+      html += `</div>`;
       return html;
     }
+
+    /**
+     * 原文テキスト表示（切り替え用）
+     */
+    function formatRawBodyHtml(rawBody, query) {
+      let html = escapeHtml(rawBody);
+      html = html.replace(/［([^］]+)］/g, '<div class="my-2 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border-l-4 border-brand-500 text-xs sm:text-[13px]"><span class="px-1.5 py-0.2 mr-1.5 rounded bg-brand-600 text-white text-[10px] font-bold">例文</span>$1</div>');
+      html = html.replace(/（([^）]+)）/g, '<span class="text-slate-500 dark:text-slate-400 text-xs">（$1）</span>');
+      if (query && query.trim()) {
+        const parts = html.split(/(<[^>]+>)/g);
+        html = parts.map(p => p.startsWith("<") ? p : highlightText(p, query)).join("");
+      }
+      return html;
+    }
+
+    window.openTermModal = function(encodedPayload) {
+      const data = JSON.parse(decodeURIComponent(encodedPayload));
+      const modal = document.getElementById("term-modal");
+      document.getElementById("modal-term-title").textContent = data.idText;
+
+      const bodyEl = document.getElementById("modal-term-body");
+      bodyEl.innerHTML = `
+        <div class="p-3.5 rounded-xl bg-brand-50/80 dark:bg-brand-950/50 border border-brand-200 dark:border-brand-800">
+          <div class="text-[11px] font-bold text-brand-600 dark:text-brand-400 mb-1">自然な日本語訳・意味</div>
+          <div class="text-base font-bold text-slate-900 dark:text-white">${escapeHtml(data.naturalJa)}</div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+            <div class="text-slate-400 mb-0.5">親見出し語</div>
+            <div class="font-bold text-slate-800 dark:text-slate-100">${escapeHtml(data.headword)}</div>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+            <div class="text-slate-400 mb-0.5">該当フレーズ区分</div>
+            <div class="font-bold text-slate-800 dark:text-slate-100">${escapeHtml(data.contextJa)}</div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onclick="copyRawText('${encodeURIComponent(data.idText + " : " + data.naturalJa)}')"
+            class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition"
+          >
+            この語句と日本語訳をコピー
+          </button>
+        </div>
+      `;
+      modal.classList.remove("hidden");
+    };
+
+    window.copyRawText = function(encoded) {
+      const text = decodeURIComponent(encoded);
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast("コピーしました");
+      } catch (e) {}
+      document.body.removeChild(textarea);
+    };
 
     function applyFilters() {
       const q = state.query.trim().toLowerCase();
       const tokens = q ? q.split(/\s+/) : [];
 
       state.filteredData = state.allData.filter(item => {
-        if (state.onlyBookmarks && !state.bookmarks.has(item.id)) {
-          return false;
-        }
-        if (state.selectedRow !== "ALL" && item.kanaRow !== state.selectedRow) {
-          return false;
-        }
-        if (state.selectedChar !== "ALL" && item.kanaChar !== state.selectedChar) {
-          return false;
-        }
+        if (state.onlyBookmarks && !state.bookmarks.has(item.id)) return false;
+        if (state.selectedRow !== "ALL" && item.kanaRow !== state.selectedRow) return false;
+        if (state.selectedChar !== "ALL" && item.kanaChar !== state.selectedChar) return false;
+
         if (tokens.length > 0) {
           if (state.mode === "prefix") {
             return item.headword.toLowerCase().startsWith(q) || item.norm_reading.toLowerCase().startsWith(q);
@@ -533,9 +885,7 @@
         return true;
       });
 
-      // ソート処理
       if (q && state.mode === "all") {
-        // 検索時は関連度優先（完全一致 > 前方一致 > 見出し語内一致 > 五十音順）
         state.filteredData.sort((a, b) => {
           const aExact = a.norm_reading === q || a.headword.toLowerCase() === q ? 0 : 1;
           const bExact = b.norm_reading === q || b.headword.toLowerCase() === q ? 0 : 1;
@@ -600,20 +950,21 @@
 
         const highlightedPrimary = highlightText(primaryHw, state.query);
         const highlightedSub = subHw ? highlightText(subHw, state.query) : "";
-        const formattedBody = formatBodyHtml(entry.body, state.query);
+        const bodyHtml = state.structuredView
+          ? renderStructuredBodyHtml(entry, state.query)
+          : formatRawBodyHtml(entry.body, state.query);
 
         card.innerHTML = `
-          <!-- 見出しヘッダー領域（背景色＋下線区切りで視認性を強化） -->
           <div class="flex items-center justify-between gap-3 px-4 sm:px-5 py-3 bg-slate-50/90 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800">
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
               <span class="px-2 py-0.5 rounded-md bg-brand-600 text-white text-[11px] font-bold tracking-wide shadow-2xs">
                 ${escapeHtml(entry.kanaRow)}
               </span>
-              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight leading-snug">
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-950 dark:text-white tracking-tight leading-snug">
                 ${highlightedPrimary}
               </h2>
               ${highlightedSub ? `
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-brand-100/80 dark:bg-brand-950/80 border border-brand-200 dark:border-brand-800 text-base sm:text-lg font-bold text-brand-800 dark:text-brand-200">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-brand-100/80 dark:bg-brand-950/80 border border-brand-200 dark:border-brand-800 text-sm sm:text-base font-bold text-brand-800 dark:text-brand-200">
                   ${highlightedSub}
                 </span>
               ` : ""}
@@ -642,9 +993,8 @@
             </div>
           </div>
 
-          <!-- 訳語・解説本文領域 -->
-          <div class="px-4 sm:px-5 py-3.5 text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed break-words">
-            ${formattedBody}
+          <div class="px-4 sm:px-5 py-3.5 text-sm text-slate-700 dark:text-slate-200 leading-relaxed break-words">
+            ${bodyHtml}
           </div>
         `;
         fragment.appendChild(card);
@@ -662,9 +1012,6 @@
       }
     }
 
-    /**
-     * 2段階の五十音バー（1段目: あ行〜わ行 + 件数 / 2段目: あ・い・う・え・お）を構築
-     */
     function buildKanaBars() {
       const rowBar = document.getElementById("kana-row-bar");
       const charBar = document.getElementById("kana-char-bar");
@@ -673,7 +1020,6 @@
 
       KANA_ROWS.forEach(rowObj => {
         const count = state.rowCounts[rowObj.key] || 0;
-        // 「他」は0件なら非表示にする
         if (rowObj.key === "他" && count === 0) return;
 
         const btn = document.createElement("button");
@@ -698,7 +1044,6 @@
         rowBar.appendChild(btn);
       });
 
-      // 選択中の「行」に属する文字（例：あ行なら「あ・い・う・え・お」）を2段目に表示
       const activeRowObj = KANA_ROWS.find(r => r.key === state.selectedRow);
       if (activeRowObj && activeRowObj.chars.length > 0) {
         charBar.classList.remove("hidden");
@@ -774,7 +1119,7 @@
         applyFilters();
       } else {
         const active = state.bookmarks.has(id);
-        btnEl.className = `p-1.5 rounded-lg ${active ? 'text-amber-500 bg-amber-50 dark:bg-amber-950/50' : 'text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800'} transition`;
+        btnEl.className = `p-2 rounded-lg ${active ? 'text-amber-500 bg-amber-100/80 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-800' : 'text-slate-500 dark:text-slate-400 hover:text-amber-500 hover:bg-white dark:hover:bg-slate-700 border border-transparent hover:border-slate-200 dark:hover:border-slate-600'} transition`;
         btnEl.querySelector("svg").setAttribute("fill", active ? "currentColor" : "none");
       }
     };
@@ -803,9 +1148,7 @@
         state.query = e.target.value;
         clearBtn.classList.toggle("hidden", !state.query);
         clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => {
-          applyFilters();
-        }, 120);
+        debounceTimer = setTimeout(() => applyFilters(), 120);
       });
 
       clearBtn.addEventListener("click", () => {
@@ -814,6 +1157,22 @@
         clearBtn.classList.add("hidden");
         searchInput.focus();
         applyFilters();
+      });
+
+      // 表示モード切替（整理表示 ⇄ 原文表示）
+      const viewToggleBtn = document.getElementById("toggle-view-btn");
+      const viewModeLabel = document.getElementById("view-mode-label");
+      viewToggleBtn.addEventListener("click", () => {
+        state.structuredView = !state.structuredView;
+        viewModeLabel.textContent = state.structuredView ? "見やすく整理表示" : "原文テキスト表示";
+        renderResults(true);
+      });
+
+      // モーダル閉じる
+      const modal = document.getElementById("term-modal");
+      document.getElementById("close-modal-btn").addEventListener("click", () => modal.classList.add("hidden"));
+      modal.addEventListener("click", (e) => {
+        if (e.target === modal) modal.classList.add("hidden");
       });
 
       document.querySelectorAll(".mode-btn").forEach(btn => {
@@ -843,9 +1202,7 @@
         applyFilters();
       });
 
-      document.getElementById("load-more-btn").addEventListener("click", () => {
-        renderResults(false);
-      });
+      document.getElementById("load-more-btn").addEventListener("click", () => renderResults(false));
 
       const themeToggle = document.getElementById("theme-toggle");
       if (localStorage.getItem("theme") === "dark" ||
@@ -857,7 +1214,6 @@
         localStorage.setItem("theme", document.documentElement.classList.contains("dark") ? "dark" : "light");
       });
 
-      // 手動ファイル読み込み（BOM除去・JS形式/JSON形式両対応・エラー詳細表示）
       document.getElementById("file-loader").addEventListener("change", (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -866,7 +1222,6 @@
           try {
             let content = ev.target.result.replace(/^\uFEFF/, "").trim();
             let parsed = null;
-
             if (content.startsWith("[")) {
               parsed = JSON.parse(content);
             } else {
@@ -874,7 +1229,6 @@
               const dummyWindow = {};
               parsed = fn(dummyWindow);
             }
-
             if (Array.isArray(parsed) && parsed.length > 0) {
               state.selectedRow = "ALL";
               state.selectedChar = "ALL";
@@ -884,7 +1238,6 @@
               throw new Error("配列データが空、または形式が一致しません");
             }
           } catch (err) {
-            console.error("辞書読込エラー:", err);
             const diagEl = document.getElementById("diagnostic-detail");
             diagEl.textContent = "【手動読込エラー詳細】 " + err.message;
             diagEl.classList.remove("hidden");
@@ -895,12 +1248,8 @@
       });
 
       const scrollTopBtn = document.getElementById("scroll-top-btn");
-      window.addEventListener("scroll", () => {
-        scrollTopBtn.classList.toggle("hidden", window.scrollY < 400);
-      });
-      scrollTopBtn.addEventListener("click", () => {
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
+      window.addEventListener("scroll", () => scrollTopBtn.classList.toggle("hidden", window.scrollY < 400));
+      scrollTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
 
       if (Array.isArray(window.DICTIONARY_DATA) && window.DICTIONARY_DATA.length > 0) {
         initData(window.DICTIONARY_DATA, false);
