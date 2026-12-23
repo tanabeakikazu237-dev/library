@@ -93,11 +93,6 @@
 
   <!-- メインコンテンツ -->
   <main class="max-w-5xl mx-auto px-4 py-4 space-y-3">
-    <!-- サンプル表示時の案内バナー -->
-    <div id="sample-banner" class="hidden p-3 rounded-xl bg-amber-950/50 border border-amber-500/30 text-amber-200 text-xs leading-relaxed">
-      💡 <strong>サンプル表示中</strong>：全データを使うには同フォルダに <code class="px-1.5 py-0.5 bg-amber-900/50 rounded">dictionary_data_8_structured.js</code> を置くか、右上の「<strong>辞書読込</strong>」ボタンから選択してください。
-    </div>
-
     <!-- 辞書カード一覧 -->
     <div id="results-container" class="space-y-3"></div>
 
@@ -131,6 +126,54 @@
           <button id="save-api-key-btn" class="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
             APIキーを保存
           </button>
+        </div>
+
+        <hr class="border-slate-800">
+
+        <!-- Google Cloud Text-to-Speech API キー設定 -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block font-medium text-slate-200">Cloud Text-to-Speech 認証（任意）</label>
+            <span id="cached-audio-count" class="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">音声 0 件</span>
+          </div>
+          <input
+            id="tts-api-key-input"
+            type="password"
+            placeholder="APIキー (AIza...) ※JSON登録時は空でOK"
+            class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-3 py-2 text-xs text-slate-100 outline-none"
+          >
+          <!-- サービスアカウント JSON 登録 -->
+          <div class="pt-1 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-medium text-slate-300">サービスアカウントキー (JSON)</span>
+              <span id="sa-status-badge" class="text-[10px] text-slate-400">未登録</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="cursor-pointer text-center py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-emerald-300 transition">
+                JSONファイル選択
+                <input id="sa-json-file-input" type="file" accept=".json,application/json" class="hidden">
+              </label>
+              <button id="clear-sa-json-btn" type="button" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-slate-300 transition">
+                JSONを削除
+              </button>
+            </div>
+            <textarea
+              id="sa-json-textarea"
+              rows="2"
+              placeholder='またはJSONの中身をここに貼り付け ({"type":"service_account",...})'
+              class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-3 py-1.5 text-[10px] font-mono text-slate-200 outline-none"
+            ></textarea>
+          </div>
+          <p class="text-[11px] text-slate-400">※APIキーまたはJSONのどちらかを設定すると高品質なインドネシア語音声(id-ID)で再生し、IndexedDBに自動キャッシュします。</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="save-tts-key-btn" class="col-span-2 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+              TTS認証設定を保存
+            </button>
+            <button id="test-tts-btn" type="button" class="py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">
+              接続テスト
+            </button>
+          </div>
+          <p id="tts-test-result" class="hidden text-[11px] p-2 rounded-lg bg-slate-950 border border-slate-700 leading-snug break-all"></p>
         </div>
 
         <hr class="border-slate-800">
@@ -177,8 +220,9 @@
     // 2. IndexedDB ラッパー（大容量・高速キャッシュ用）
     // =========================================================================
     const DB_NAME = 'JIDictionaryDB';
-    const DB_VERSION = 1;
+    const DB_VERSION = 2;
     const STORE_EXAMPLES = 'examples';
+    const STORE_AUDIO = 'audio';
     let dbInstance = null;
 
     function openDB() {
@@ -190,6 +234,9 @@
           if (!db.objectStoreNames.contains(STORE_EXAMPLES)) {
             db.createObjectStore(STORE_EXAMPLES, { keyPath: 'key' });
           }
+          if (!db.objectStoreNames.contains(STORE_AUDIO)) {
+            db.createObjectStore(STORE_AUDIO, { keyPath: 'text' });
+          }
         };
         req.onsuccess = () => {
           dbInstance = req.result;
@@ -199,15 +246,60 @@
       });
     }
 
+    async function getAudioFromDB(text) {
+      try {
+        const db = await openDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_AUDIO, 'readonly');
+          const store = tx.objectStore(STORE_AUDIO);
+          const req = store.get(text);
+          req.onsuccess = () => resolve(req.result?.audioContent || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function saveAudioToDB(text, audioContent) {
+      try {
+        const db = await openDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_AUDIO, 'readwrite');
+          const store = tx.objectStore(STORE_AUDIO);
+          const req = store.put({ text, audioContent, updatedAt: Date.now() });
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => resolve(false);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function countAudioInDB() {
+      try {
+        const db = await openDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_AUDIO, 'readonly');
+          const store = tx.objectStore(STORE_AUDIO);
+          const req = store.count();
+          req.onsuccess = () => resolve(req.result || 0);
+          req.onerror = () => resolve(0);
+        });
+      } catch (e) {
+        return 0;
+      }
+    }
+
     async function getExampleFromDB(key) {
       try {
         const db = await openDB();
-        return new Promise((resolve, reject) => {
+        return new Promise((resolve) => {
           const tx = db.transaction(STORE_EXAMPLES, 'readonly');
           const store = tx.objectStore(STORE_EXAMPLES);
           const req = store.get(key);
           req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => reject(req.error);
+          req.onerror = () => resolve(null);
         });
       } catch (e) {
         return null;
@@ -215,25 +307,18 @@
     }
 
     async function saveExampleToDB(record) {
-      const db = await openDB();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_EXAMPLES, 'readwrite');
-        const store = tx.objectStore(STORE_EXAMPLES);
-        const req = store.put(record);
-        req.onsuccess = () => resolve(true);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    async function getAllExamplesFromDB() {
-      const db = await openDB();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_EXAMPLES, 'readonly');
-        const store = tx.objectStore(STORE_EXAMPLES);
-        const req = store.getAll();
-        req.onsuccess = () => resolve(req.result || []);
-        req.onerror = () => reject(req.error);
-      });
+      try {
+        const db = await openDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_EXAMPLES, 'readwrite');
+          const store = tx.objectStore(STORE_EXAMPLES);
+          const req = store.put(record);
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => resolve(false);
+        });
+      } catch (e) {
+        return false;
+      }
     }
 
     async function countExamplesInDB() {
@@ -251,19 +336,240 @@
       }
     }
 
+    async function getAllExamplesFromDB() {
+      try {
+        const db = await openDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_EXAMPLES, 'readonly');
+          const store = tx.objectStore(STORE_EXAMPLES);
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
     // 単語ごとの一意なキャッシュキーを作成
     function makeEntryKey(entry) {
       return `${entry.id ?? ''}::${entry.indonesian ?? ''}::${entry.headword ?? ''}`;
     }
 
     // =========================================================================
-    // 3. Gemini API オンデマンド例文生成
+    // 3. Gemini API オンデマンド例文生成 & Cloud TTS 音声再生
     // =========================================================================
     const API_KEY_STORAGE = 'JI_DICT_GEMINI_API_KEY';
+    const TTS_KEY_STORAGE = 'JI_DICT_TTS_API_KEY';
+    const SA_JSON_STORAGE = 'JI_DICT_TTS_SA_JSON';
     const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+    let currentAudioEl = null;
+    let cachedOAuthToken = null;
+    let cachedOAuthExpiry = 0;
 
     function getApiKey() {
       return localStorage.getItem(API_KEY_STORAGE) || '';
+    }
+
+    function getTtsApiKey() {
+      return localStorage.getItem(TTS_KEY_STORAGE) || '';
+    }
+
+    function getServiceAccountJson() {
+      const raw = localStorage.getItem(SA_JSON_STORAGE);
+      if (!raw) return null;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.client_email && parsed.private_key) return parsed;
+        return null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function updateServiceAccountBadge() {
+      const badge = document.getElementById('sa-status-badge');
+      if (!badge) return;
+      const sa = getServiceAccountJson();
+      if (sa) {
+        badge.textContent = `登録済 (${sa.client_email.split('@')[0]})`;
+        badge.className = 'text-[10px] font-semibold text-emerald-400';
+      } else {
+        badge.textContent = '未登録';
+        badge.className = 'text-[10px] text-slate-400';
+      }
+    }
+
+    // Base64URL エンコード
+    function base64UrlEncode(input) {
+      const bytes = input instanceof Uint8Array ? input : new TextEncoder().encode(input);
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    }
+
+    // PEM 秘密鍵を CryptoKey に変換
+    async function importPrivateKey(pem) {
+      const pemContents = pem
+        .replace(/-----BEGIN PRIVATE KEY-----/g, '')
+        .replace(/-----END PRIVATE KEY-----/g, '')
+        .replace(/\\n/g, '')
+        .replace(/\s+/g, '');
+      const binaryDer = atob(pemContents);
+      const buffer = new Uint8Array(binaryDer.length);
+      for (let i = 0; i < binaryDer.length; i++) {
+        buffer[i] = binaryDer.charCodeAt(i);
+      }
+      return crypto.subtle.importKey(
+        'pkcs8',
+        buffer.buffer,
+        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+    }
+
+    // サービスアカウント JSON から OAuth2 アクセストークンを取得（自動キャッシュ）
+    async function getServiceAccountAccessToken(sa) {
+      const now = Math.floor(Date.now() / 1000);
+      if (cachedOAuthToken && now < cachedOAuthExpiry - 60) {
+        return cachedOAuthToken;
+      }
+
+      const tokenUri = sa.token_uri || 'https://oauth2.googleapis.com/token';
+      const header = { alg: 'RS256', typ: 'JWT' };
+      const claimSet = {
+        iss: sa.client_email,
+        scope: 'https://www.googleapis.com/auth/cloud-platform',
+        aud: tokenUri,
+        exp: now + 3600,
+        iat: now
+      };
+
+      const unsignedJwt = `${base64UrlEncode(JSON.stringify(header))}.${base64UrlEncode(JSON.stringify(claimSet))}`;
+      const cryptoKey = await importPrivateKey(sa.private_key);
+      const signature = await crypto.subtle.sign(
+        'RSASSA-PKCS1-v1_5',
+        cryptoKey,
+        new TextEncoder().encode(unsignedJwt)
+      );
+      const signedJwt = `${unsignedJwt}.${base64UrlEncode(new Uint8Array(signature))}`;
+
+      const res = await fetch(tokenUri, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+          assertion: signedJwt
+        })
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(`トークン取得失敗 (${res.status}): ${errText}`);
+      }
+
+      const data = await res.json();
+      cachedOAuthToken = data.access_token;
+      cachedOAuthExpiry = now + (Number(data.expires_in) || 3600);
+      return cachedOAuthToken;
+    }
+
+    function speakWithBrowserFallback(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('このブラウザは音声読み上げに対応していません');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'id-ID';
+      utter.rate = 0.95;
+      window.speechSynthesis.speak(utter);
+    }
+
+    async function playAudioBase64(base64Mp3) {
+      if (currentAudioEl) {
+        currentAudioEl.pause();
+        currentAudioEl = null;
+      }
+      const audio = new Audio(`data:audio/mp3;base64,${base64Mp3}`);
+      currentAudioEl = audio;
+      await audio.play();
+    }
+
+    async function speakIndonesian(text, btnEl) {
+      const cleanText = String(text || '').trim();
+      if (!cleanText) return;
+
+      const originalLabel = btnEl ? btnEl.textContent : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = '⏳';
+      }
+
+      try {
+        // 1. 既に IndexedDB にキャッシュされていれば即再生
+        const cachedAudio = await getAudioFromDB(cleanText);
+        if (cachedAudio) {
+          await playAudioBase64(cachedAudio);
+          return;
+        }
+
+        // 2. サービスアカウント JSON または API キーがあれば Cloud TTS を呼び出してキャッシュ保存
+        const saJson = getServiceAccountJson();
+        const ttsKey = getTtsApiKey();
+
+        if (saJson || ttsKey) {
+          let url = 'https://texttospeech.googleapis.com/v1/text:synthesize';
+          const headers = { 'Content-Type': 'application/json' };
+
+          if (saJson) {
+            const accessToken = await getServiceAccountAccessToken(saJson);
+            headers['Authorization'] = `Bearer ${accessToken}`;
+          } else {
+            url += `?key=${encodeURIComponent(ttsKey)}`;
+          }
+
+          const res = await fetch(url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              input: { text: cleanText },
+              voice: {
+                languageCode: 'id-ID',
+                name: 'id-ID-Wavenet-A'
+              },
+              audioConfig: {
+                audioEncoding: 'MP3',
+                speakingRate: 0.95
+              }
+            })
+          });
+
+          if (!res.ok) {
+            throw new Error(`TTSエラー (${res.status})`);
+          }
+          const data = await res.json();
+          if (data.audioContent) {
+            await saveAudioToDB(cleanText, data.audioContent);
+            await playAudioBase64(data.audioContent);
+            return;
+          }
+        }
+
+        // 3. キー未設定時はブラウザ標準の読み上げへフォールバック
+        speakWithBrowserFallback(cleanText);
+      } catch (err) {
+        showToast(`再生エラーのため標準音声を使用します: ${err.message}`);
+        speakWithBrowserFallback(cleanText);
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = originalLabel;
+        }
+      }
     }
 
     async function generateExamplesViaAPI(entry) {
@@ -421,7 +727,10 @@
         <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
           <div class="flex items-start justify-between gap-2">
             <p class="text-xs sm:text-sm font-medium text-indigo-300 leading-snug">${escapeHtml(ex.id)}</p>
-            <button data-copy="${escapeHtml(ex.id)}" class="copy-ex-btn text-[10px] text-slate-400 hover:text-white shrink-0 px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">コピー</button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button data-speak="${escapeHtml(ex.id)}" class="speak-ex-btn text-[10px] text-emerald-300 hover:text-white px-1.5 py-0.5 rounded bg-emerald-950/60 border border-emerald-500/40" title="例文を再生">🔊 再生</button>
+              <button data-copy="${escapeHtml(ex.id)}" class="copy-ex-btn text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700">コピー</button>
+            </div>
           </div>
           <p class="text-xs text-slate-200">${escapeHtml(ex.ja)}</p>
           ${ex.note ? `<p class="text-[11px] text-slate-400">${escapeHtml(ex.note)}</p>` : ''}
@@ -461,14 +770,18 @@
               <span class="text-xs text-slate-500">#${entry.id ?? '-'}</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button class="copy-word-btn p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 text-xs transition" title="インドネシア語をコピー">⧉</button>
+              <button class="copy-word-btn p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white text-xs transition" title="インドネシア語をコピー">📋</button>
               <button class="fav-btn p-1.5 rounded-lg hover:bg-slate-800 text-sm transition ${isFav ? 'text-amber-400' : 'text-slate-500'}" title="お気に入り">${isFav ? '★' : '☆'}</button>
             </div>
           </div>
-
-          <div class="px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700/70 flex items-center gap-2.5">
-            <span class="px-1.5 py-0.5 text-[10px] font-bold bg-indigo-600 text-white rounded">ID</span>
-            <span class="text-base sm:text-lg font-bold text-indigo-200 break-words">${escapeHtml(entry.indonesian)}</span>
+          <div class="px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700/70 flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="px-1.5 py-0.5 text-[10px] font-bold bg-indigo-600 text-white rounded shrink-0">ID</span>
+              <span class="text-base sm:text-lg font-bold text-indigo-200 break-words">${escapeHtml(entry.indonesian)}</span>
+            </div>
+            <button class="speak-word-btn px-2 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-800/70 border border-emerald-500/40 text-emerald-300 text-xs font-medium shrink-0 transition" title="インドネシア語を発音">
+              🔊
+            </button>
           </div>
 
           <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${escapeHtml(entry.body)}</p>
@@ -487,6 +800,10 @@
 
         // コピーボタン
         card.querySelector('.copy-word-btn').addEventListener('click', () => copyText(entry.indonesian || ''));
+
+        // 単語音声再生ボタン
+        const speakWordBtn = card.querySelector('.speak-word-btn');
+        speakWordBtn.addEventListener('click', () => speakIndonesian(entry.indonesian, speakWordBtn));
 
         // お気に入りボタン
         card.querySelector('.fav-btn').addEventListener('click', (e) => {
@@ -515,6 +832,9 @@
             exContainer.querySelectorAll('.copy-ex-btn').forEach((btn) => {
               btn.addEventListener('click', () => copyText(btn.dataset.copy));
             });
+            exContainer.querySelectorAll('.speak-ex-btn').forEach((btn) => {
+              btn.addEventListener('click', () => speakIndonesian(btn.dataset.speak, btn));
+            });
           }
         });
 
@@ -531,6 +851,9 @@
             genBtn.textContent = '🔄 再生成 (保存済)';
             exContainer.querySelectorAll('.copy-ex-btn').forEach((btn) => {
               btn.addEventListener('click', () => copyText(btn.dataset.copy));
+            });
+            exContainer.querySelectorAll('.speak-ex-btn').forEach((btn) => {
+              btn.addEventListener('click', () => speakIndonesian(btn.dataset.speak, btn));
             });
             showToast('例文を生成し、IndexedDBに保存しました');
           } catch (err) {
@@ -564,10 +887,8 @@
     function initData() {
       if (Array.isArray(window.DICTIONARY_DATA) && window.DICTIONARY_DATA.length > 0) {
         allEntries = window.DICTIONARY_DATA;
-        document.getElementById('sample-banner').classList.add('hidden');
       } else {
         allEntries = SAMPLE_DATA;
-        document.getElementById('sample-banner').classList.remove('hidden');
       }
       document.getElementById('total-badge').textContent = `${allEntries.length.toLocaleString()}語`;
       document.getElementById('fav-count').textContent = favoriteKeys.size;
@@ -641,7 +962,6 @@
           const parsed = JSON.parse(jsonStr);
           if (!Array.isArray(parsed)) throw new Error('配列形式ではありません');
           allEntries = parsed;
-          document.getElementById('sample-banner').classList.add('hidden');
           document.getElementById('total-badge').textContent = `${allEntries.length.toLocaleString()}語`;
           applyFilters();
           showToast(`${allEntries.length.toLocaleString()}語を読み込みました`);
@@ -656,8 +976,13 @@
     const modal = document.getElementById('settings-modal');
     document.getElementById('settings-btn').addEventListener('click', async () => {
       document.getElementById('api-key-input').value = getApiKey();
+      document.getElementById('tts-api-key-input').value = getTtsApiKey();
+      document.getElementById('sa-json-textarea').value = '';
+      updateServiceAccountBadge();
       const count = await countExamplesInDB();
+      const audioCount = await countAudioInDB();
       document.getElementById('cached-examples-count').textContent = `${count.toLocaleString()} 件`;
+      document.getElementById('cached-audio-count').textContent = `音声 ${audioCount.toLocaleString()} 件`;
       modal.classList.remove('hidden');
     });
     document.getElementById('close-settings-btn').addEventListener('click', () => modal.classList.add('hidden'));
@@ -669,6 +994,138 @@
       localStorage.setItem(API_KEY_STORAGE, key);
       showToast(key ? 'APIキーを保存しました' : 'APIキーを削除しました');
       modal.classList.add('hidden');
+    });
+
+    // サービスアカウント JSON ファイル選択
+    document.getElementById('sa-json-file-input').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          if (!parsed.client_email || !parsed.private_key) {
+            throw new Error('client_email または private_key が見つかりません');
+          }
+          localStorage.setItem(SA_JSON_STORAGE, JSON.stringify(parsed));
+          cachedOAuthToken = null;
+          cachedOAuthExpiry = 0;
+          updateServiceAccountBadge();
+          showToast('サービスアカウントJSONを登録しました');
+        } catch (err) {
+          showToast(`JSON読込エラー: ${err.message}`);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      e.target.value = '';
+    });
+
+    // サービスアカウント JSON 削除
+    document.getElementById('clear-sa-json-btn').addEventListener('click', () => {
+      localStorage.removeItem(SA_JSON_STORAGE);
+      cachedOAuthToken = null;
+      cachedOAuthExpiry = 0;
+      document.getElementById('sa-json-textarea').value = '';
+      updateServiceAccountBadge();
+      showToast('サービスアカウントJSONを削除しました');
+    });
+
+    // Cloud TTS 認証設定保存（APIキー & 貼り付けJSON）
+    document.getElementById('save-tts-key-btn').addEventListener('click', () => {
+      const key = document.getElementById('tts-api-key-input').value.trim();
+      localStorage.setItem(TTS_KEY_STORAGE, key);
+
+      const rawJson = document.getElementById('sa-json-textarea').value.trim();
+      if (rawJson) {
+        try {
+          const parsed = JSON.parse(rawJson);
+          if (!parsed.client_email || !parsed.private_key) {
+            throw new Error('client_email または private_key が見つかりません');
+          }
+          localStorage.setItem(SA_JSON_STORAGE, JSON.stringify(parsed));
+          cachedOAuthToken = null;
+          cachedOAuthExpiry = 0;
+          document.getElementById('sa-json-textarea').value = '';
+          updateServiceAccountBadge();
+          showToast('Cloud TTS認証（JSON）を保存しました');
+          return;
+        } catch (err) {
+          showToast(`JSON保存エラー: ${err.message}`);
+          return;
+        }
+      }
+
+      const hasSa = Boolean(getServiceAccountJson());
+      showToast(hasSa || key ? 'Cloud TTS認証設定を保存しました' : 'Cloud TTS認証を削除しました（標準音声を使用）');
+    });
+
+    // Cloud TTS 接続テスト（Halo を実際に合成して確認）
+    document.getElementById('test-tts-btn').addEventListener('click', async () => {
+      const resultEl = document.getElementById('tts-test-result');
+      const testBtn = document.getElementById('test-tts-btn');
+      const saJson = getServiceAccountJson();
+      const ttsKey = document.getElementById('tts-api-key-input').value.trim() || getTtsApiKey();
+
+      resultEl.classList.remove('hidden');
+
+      if (!saJson && !ttsKey) {
+        resultEl.className = 'text-[11px] p-2 rounded-lg bg-amber-950/60 border border-amber-500/40 text-amber-200 leading-snug';
+        resultEl.textContent = '⚠️ 先にサービスアカウントJSONまたはAPIキーを設定してください。';
+        return;
+      }
+
+      testBtn.disabled = true;
+      testBtn.textContent = 'テスト中...';
+      resultEl.className = 'text-[11px] p-2 rounded-lg bg-slate-950 border border-slate-700 text-slate-300 leading-snug';
+      resultEl.textContent = '⏳ Cloud Text-to-Speech API へ接続テスト中...';
+
+      try {
+        let url = 'https://texttospeech.googleapis.com/v1/text:synthesize';
+        const headers = { 'Content-Type': 'application/json' };
+
+        if (saJson) {
+          cachedOAuthToken = null;
+          cachedOAuthExpiry = 0;
+          const accessToken = await getServiceAccountAccessToken(saJson);
+          headers['Authorization'] = `Bearer ${accessToken}`;
+        } else {
+          url += `?key=${encodeURIComponent(ttsKey)}`;
+        }
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            input: { text: 'Halo' },
+            voice: { languageCode: 'id-ID', name: 'id-ID-Wavenet-A' },
+            audioConfig: { audioEncoding: 'MP3', speakingRate: 0.95 }
+          })
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          let detail = `HTTP ${res.status}`;
+          try {
+            const errJson = JSON.parse(errText);
+            if (errJson.error?.message) detail += `: ${errJson.error.message}`;
+          } catch (e) {}
+          throw new Error(detail);
+        }
+
+        const data = await res.json();
+        if (data.audioContent) {
+          await playAudioBase64(data.audioContent);
+        }
+
+        resultEl.className = 'text-[11px] p-2 rounded-lg bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 leading-snug';
+        resultEl.textContent = `✅ 接続成功！（認証方式: ${saJson ? 'サービスアカウントJSON' : 'APIキー'}）`;
+      } catch (err) {
+        resultEl.className = 'text-[11px] p-2 rounded-lg bg-rose-950/60 border border-rose-500/40 text-rose-300 leading-snug break-all';
+        resultEl.textContent = `❌ 接続エラー: ${err.message}`;
+      } finally {
+        testBtn.disabled = false;
+        testBtn.textContent = '接続テスト';
+      }
     });
 
     // 例文 JSON 書き出し
