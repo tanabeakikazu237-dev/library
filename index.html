@@ -202,11 +202,11 @@
         <!-- IndexedDB 保存状況 & エクスポート / インポート -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <span class="font-medium text-slate-200">保存済みの例文データ</span>
+            <span class="font-medium text-slate-200">保存済みデータ</span>
             <span id="cached-examples-count" class="px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-500/30 text-xs font-semibold">0 件</span>
           </div>
           <p class="text-[11px] text-slate-400">
-            一度生成した例文はブラウザの大容量ストレージ（IndexedDB）に自動保存され、次回からはAPIを呼ばずに一瞬で表示されます。
+            生成した例文・TTS音声・お気に入りはブラウザに自動保存され、下のボタンからバックアップの書き出し／読み込みができます。
           </p>
           <div class="grid grid-cols-2 gap-2">
             <button id="export-examples-btn" class="py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">
@@ -372,6 +372,51 @@
       }
     }
 
+    async function getAllAudioFromDB() {
+      try {
+        const db = await openDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_AUDIO, 'readonly');
+          const store = tx.objectStore(STORE_AUDIO);
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function getAudioRecordFromDB(text) {
+      try {
+        const db = await openDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_AUDIO, 'readonly');
+          const store = tx.objectStore(STORE_AUDIO);
+          const req = store.get(text);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function saveAudioRecordToDB(record) {
+      try {
+        const db = await openDB();
+        return new Promise((resolve) => {
+          const tx = db.transaction(STORE_AUDIO, 'readwrite');
+          const store = tx.objectStore(STORE_AUDIO);
+          const req = store.put(record);
+          req.onsuccess = () => resolve(true);
+          req.onerror = () => resolve(false);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
     // 単語ごとの一意なキャッシュキーを作成
     function makeEntryKey(entry) {
       return `${entry.id ?? ''}::${entry.indonesian ?? ''}::${entry.headword ?? ''}`;
@@ -389,17 +434,17 @@
     let cachedOAuthToken = null;
     let cachedOAuthExpiry = 0;
 
-    function getTtsRate() {
-      const saved = parseFloat(localStorage.getItem(TTS_RATE_STORAGE) || '0.95');
-      return Number.isFinite(saved) ? Math.max(0.6, Math.min(1.3, saved)) : 0.95;
-    }
-
     function getApiKey() {
       return localStorage.getItem(API_KEY_STORAGE) || '';
     }
 
     function getTtsApiKey() {
       return localStorage.getItem(TTS_KEY_STORAGE) || '';
+    }
+
+    function getTtsRate() {
+      const val = parseFloat(localStorage.getItem(TTS_RATE_STORAGE));
+      return Number.isFinite(val) ? Math.min(1.3, Math.max(0.6, val)) : 0.95;
     }
 
     function getServiceAccountJson() {
@@ -1001,77 +1046,90 @@
       showToast(`🎲 ${filteredEntries.length.toLocaleString()}件からランダムに選びました`);
     });
 
-    // もっと表示
-    document.getElementById('load-more-btn').addEventListener('click', () => {
-      displayLimit += PAGE_SIZE;
-      renderResults();
-    });
-
-    // ローカル辞書ファイル読込
-    document.getElementById('file-input').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const text = String(reader.result);
-          const match = text.match(/window\.DICTIONARY_DATA\s*=\s*(\[[\s\S]*\])\s*;?/);
-          const jsonStr = match ? match[1] : text;
-          const parsed = JSON.parse(jsonStr);
-          if (!Array.isArray(parsed)) throw new Error('配列形式ではありません');
-          allEntries = parsed;
-          document.getElementById('total-badge').textContent = `${allEntries.length.toLocaleString()}語`;
-          applyFilters();
-          showToast(`${allEntries.length.toLocaleString()}語を読み込みました`);
-        } catch (err) {
-          showToast(`読込エラー: ${err.message}`);
-        }
+    // フルバックアップ JSON 書き出し（例文 + TTS音声 + お気に入り）
+    document.getElementById('export-examples-btn').addEventListener('click', async () => {
+      const examples = await getAllExamplesFromDB();
+      const audio = await getAllAudioFromDB();
+      const favorites = [...favoriteKeys];
+      const payload = {
+        version: 2,
+        exportedAt: Date.now(),
+        examples,
+        audio,
+        favorites
       };
-      reader.readAsText(file, 'utf-8');
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ji_dict_full_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`書出し完了: 例文${examples.length}件 / 音声${audio.length}件 / ★${favorites.length}件`);
     });
 
-    // 設定モーダル開閉
-    const modal = document.getElementById('settings-modal');
-    document.getElementById('settings-btn').addEventListener('click', async () => {
-      document.getElementById('api-key-input').value = getApiKey();
-      document.getElementById('tts-api-key-input').value = getTtsApiKey();
-      document.getElementById('sa-json-textarea').value = '';
-      updateServiceAccountBadge();
-      const count = await countExamplesInDB();
-      const audioCount = await countAudioInDB();
-      document.getElementById('cached-examples-count').textContent = `${count.toLocaleString()} 件`;
-      document.getElementById('cached-audio-count').textContent = `音声 ${audioCount.toLocaleString()} 件`;
-      modal.classList.remove('hidden');
-    });
-    document.getElementById('close-settings-btn').addEventListener('click', () => modal.classList.add('hidden'));
-    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
-
-    // APIキー保存
-    document.getElementById('save-api-key-btn').addEventListener('click', () => {
-      const key = document.getElementById('api-key-input').value.trim();
-      localStorage.setItem(API_KEY_STORAGE, key);
-      showToast(key ? 'APIキーを保存しました' : 'APIキーを削除しました');
-      modal.classList.add('hidden');
-    });
-
-    // サービスアカウント JSON ファイル選択
-    document.getElementById('sa-json-file-input').addEventListener('change', (e) => {
+    // フルバックアップ JSON 読み込み（タイムスタンプ比較スマートマージ）
+    document.getElementById('import-examples-input').addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
           const parsed = JSON.parse(String(reader.result));
-          if (!parsed.client_email || !parsed.private_key) {
-            throw new Error('client_email または private_key が見つかりません');
+          // 旧形式（例文のみの配列）と新形式（オブジェクト）の両方に対応
+          const incomingExamples = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.examples) ? parsed.examples : []);
+          const incomingAudio = (!Array.isArray(parsed) && Array.isArray(parsed.audio)) ? parsed.audio : [];
+          const incomingFavs = (!Array.isArray(parsed) && Array.isArray(parsed.favorites)) ? parsed.favorites : [];
+
+          let exAdded = 0, exUpdated = 0, exSkipped = 0;
+          for (const item of incomingExamples) {
+            if (!item || !item.key || !Array.isArray(item.examples)) continue;
+            const existing = await getExampleFromDB(item.key);
+            if (!existing) {
+              await saveExampleToDB(item);
+              exAdded++;
+            } else if ((item.updatedAt || 0) > (existing.updatedAt || 0)) {
+              await saveExampleToDB(item);
+              exUpdated++;
+            } else {
+              exSkipped++;
+            }
           }
-          localStorage.setItem(SA_JSON_STORAGE, JSON.stringify(parsed));
-          cachedOAuthToken = null;
-          cachedOAuthExpiry = 0;
-          updateServiceAccountBadge();
-          showToast('サービスアカウントJSONを登録しました');
+
+          let auAdded = 0, auUpdated = 0;
+          for (const rec of incomingAudio) {
+            if (!rec || !rec.text || !rec.audioContent) continue;
+            const existing = await getAudioRecordFromDB(rec.text);
+            if (!existing) {
+              await saveAudioRecordToDB(rec);
+              auAdded++;
+            } else if ((rec.updatedAt || 0) > (existing.updatedAt || 0)) {
+              await saveAudioRecordToDB(rec);
+              auUpdated++;
+            }
+          }
+
+          // お気に入りは和集合（両端末のものを統合）
+          let favAdded = 0;
+          for (const key of incomingFavs) {
+            if (!favoriteKeys.has(key)) {
+              favoriteKeys.add(key);
+              favAdded++;
+            }
+          }
+          if (favAdded > 0) {
+            localStorage.setItem(FAV_STORAGE, JSON.stringify([...favoriteKeys]));
+            document.getElementById('fav-count').textContent = favoriteKeys.size;
+          }
+
+          const count = await countExamplesInDB();
+          const audioCount = await countAudioInDB();
+          document.getElementById('cached-examples-count').textContent = `${count.toLocaleString()} 件`;
+          document.getElementById('cached-audio-count').textContent = `音声 ${audioCount.toLocaleString()} 件`;
+          applyFilters();
+          showToast(`統合完了: 例文+${exAdded}/更新${exUpdated}(保持${exSkipped}), 音声+${auAdded}/更新${auUpdated}, ★+${favAdded}`);
         } catch (err) {
-          showToast(`JSON読込エラー: ${err.message}`);
+          showToast(`インポートエラー: ${err.message}`);
         }
       };
       reader.readAsText(file, 'utf-8');
@@ -1184,44 +1242,6 @@
         testBtn.disabled = false;
         testBtn.textContent = '接続テスト';
       }
-    });
-
-    // 例文 JSON 書き出し
-    document.getElementById('export-examples-btn').addEventListener('click', async () => {
-      const all = await getAllExamplesFromDB();
-      const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `dictionary_examples_backup_${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast(`${all.length}件の例文を書き出しました`);
-    });
-
-    // 例文 JSON 読み込み
-    document.getElementById('import-examples-input').addEventListener('change', (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          const items = JSON.parse(String(reader.result));
-          if (!Array.isArray(items)) throw new Error('配列形式ではありません');
-          for (const item of items) {
-            if (item && item.key && Array.isArray(item.examples)) {
-              await saveExampleToDB(item);
-            }
-          }
-          const count = await countExamplesInDB();
-          document.getElementById('cached-examples-count').textContent = `${count.toLocaleString()} 件`;
-          applyFilters();
-          showToast(`${items.length}件の例文を読み込みました`);
-        } catch (err) {
-          showToast(`インポートエラー: ${err.message}`);
-        }
-      };
-      reader.readAsText(file, 'utf-8');
     });
 
     // 起動
